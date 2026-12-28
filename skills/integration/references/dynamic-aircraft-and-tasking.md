@@ -14,7 +14,7 @@ bullseyes, and route-point intent, read
 **[project convention]** Use the narrowest layer that owns the required
 behavior: native DCS Lua for a small direct action, MIST for table-oriented
 utilities and routes, or MOOSE for framework-managed orchestration. Keep a
-scenario-specific adapter under `runtime/` until repeated dogfooding proves a
+scenario-specific adapter under `runtime/v2/` until repeated dogfooding proves a
 generic Harness capability is needed.
 
 **[known caveat]** A file or submodule on the Harness filesystem does not load
@@ -167,4 +167,4 @@ human experience.
 - `third_party/dcs-lua-definitions/library/mission/controller.lua`
 - `third_party/mist/mist.lua` (`mist.goRoute` and the selected helper)
 - `third_party/moose/Moose Development/Moose/Wrapper/Controllable.lua`
-- the exact task-local adapter under `runtime/`
+- the exact task-local adapter under `runtime/v2/`

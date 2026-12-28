@@ -25,7 +25,7 @@ def describe() -> dict[str, Any]:
                 "arguments": {},
             },
             "describe": {
-                "description": "Load and describe one target plugin.",
+                "description": "Describe a built-in or inspect static metadata for local code.",
                 "arguments": {"name": {"type": "string", "required": True}},
             },
             "validate": {
@@ -69,6 +69,22 @@ def invoke(context: Any, command: str, args: Mapping[str, Any]) -> Any:
         return metadata
     if command == "validate":
         target = _argument(args, "target")
+        spec = runtime.resolver.resolve_name_or_path(target)
+        if spec.source.value == "runtime":
+            import ast
+
+            try:
+                ast.parse(spec.path.read_bytes())
+            except SyntaxError as exc:
+                raise HarnessError(
+                    ErrorCode.PLUGIN_IMPORT_FAILED, "Invalid runtime plugin syntax."
+                ) from exc
+            return {
+                "name": spec.name,
+                "source": "runtime",
+                "syntax_valid": True,
+                "executed": False,
+            }
         loaded, _ = runtime.validate_plugin(target)
         spec = loaded.spec
         return {

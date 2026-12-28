@@ -1,6 +1,6 @@
 """Task-local structural validator for a Human-approved pydcs mission.
 
-Copy this file beside the current authorer under runtime/workspace/ and supply
+Copy this file beside the current authorer under runtime/v2/workspace/ and supply
 only the invariants material to that mission. The specification dictionaries
 below are inputs to this helper, not a Harness Mission Contract schema.
 """

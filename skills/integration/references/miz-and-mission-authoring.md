@@ -13,7 +13,7 @@ scripted story. Dynamic generation should serve dynamic intent, not replace
 stable offline authoring merely because live spawning is possible.
 
 **[project convention]** Keep mission-specific authoring scripts and outputs
-under `runtime/workspace/`. Use pinned pydcs directly until repeated work
+under `runtime/v2/workspace/`. Use pinned pydcs directly until repeated work
 establishes a small, scenario-independent capability worth reviewing for
 durable Harness code.
 
@@ -129,7 +129,7 @@ broken or uncertainty prevents safe acceptance.
 **[project convention]** A Mission Contract is a task-local Human/Agent
 agreement about the final mission selected for launch, not a Harness schema or
 public API. Keep any `mission_contract.json` or `mission_contract.md` under
-`runtime/workspace/` and choose fields according to the scenario.
+`runtime/v2/workspace/` and choose fields according to the scenario.
 
 Useful facts can include the final mission path and hash, theatre,
 coalition-country mapping, player slots, airbase ownership, bullseyes,

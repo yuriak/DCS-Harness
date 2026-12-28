@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ OPERATIONAL_LANDMARKS_PATH = (
     / "sources"
     / "caucasus-operational-landmarks.json"
 )
-DATA_VERSION = "2026-08-31.1"
+DATA_VERSION = "2026-12-28.1"
 
 AIRBASE_ALIASES = {
     "Anapa-Vityazevo": ["Anapa Airport", "Vityazevo"],
@@ -98,6 +99,11 @@ def operational_landmark_patch() -> dict[str, Any]:
 
 
 def build_catalog() -> dict[str, Any]:
+    source = REPOSITORY_ROOT / "third_party" / "pydcs"
+    sys.path.insert(0, str(source))
+    import dcs
+    if not Path(dcs.__file__).resolve().is_relative_to(source.resolve()):
+        raise RuntimeError("Another pydcs shadows the pinned source")
     from dcs.terrain.caucasus import Caucasus
 
     terrain = Caucasus()

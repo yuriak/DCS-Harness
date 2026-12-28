@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import secrets
 import sys
 import threading
 import uuid
@@ -35,6 +36,7 @@ class CapabilityHTTPServer(ThreadingHTTPServer):
         autostart_plugins: Sequence[str],
     ) -> None:
         self.repository_root = repository_root.resolve()
+        self.key = secrets.token_urlsafe(32)
         self.runtime = CapabilityRuntime(self.repository_root, mode="resident")
         try:
             super().__init__((LOOPBACK_HOST, port), CapabilityRequestHandler)
@@ -42,7 +44,12 @@ class CapabilityHTTPServer(ThreadingHTTPServer):
             self.runtime.close()
             raise
         try:
-            self.runtime.autostart(autostart_plugins)
+            if (
+                self.runtime.context.environment_ready
+                or autostart_plugins != AUTOSTART_BUILTINS
+            ):
+                self.runtime.autostart(autostart_plugins)
+            self.runtime.ui.origin = f"http://{LOOPBACK_HOST}:{self.server_address[1]}"
         except Exception:
             super().server_close()
             self.runtime.close()
@@ -74,9 +81,9 @@ class CapabilityRequestHandler(BaseHTTPRequestHandler):
         return
 
     def _write_json(self, status: int, value: Mapping[str, Any]) -> None:
-        body = json.dumps(
-            value, ensure_ascii=False, separators=(",", ":")
-        ).encode("utf-8")
+        body = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -108,8 +115,20 @@ class CapabilityRequestHandler(BaseHTTPRequestHandler):
         )
         self._write_json(status, envelope.to_dict())
 
+    def _local(self):
+        self.connection.settimeout(5)
+        return self.headers.get_all("Host") == [
+            f"{LOOPBACK_HOST}:{self.server.server_address[1]}"
+        ]
+
     def do_GET(self) -> None:
+        if not self._local():
+            return self.send_error(403)
         path = urlsplit(self.path).path
+        if path.startswith("/ui"):
+            return self.server.runtime.ui.get(self, path)
+        if self.headers.get("Origin") or self.headers.get("Sec-Fetch-Site"):
+            return self.send_error(403)
         if path == "/health":
             state = self.server.state
             state.update(
@@ -133,6 +152,8 @@ class CapabilityRequestHandler(BaseHTTPRequestHandler):
         prefix = "/plugins/"
         if path.startswith(prefix) and len(path) > len(prefix):
             name = unquote(path[len(prefix) :])
+            if name not in self.server.runtime.resolver.discover()["builtin"]:
+                return self.send_error(404)
             try:
                 metadata, load_status = self.server.runtime.describe_plugin(name)
             except HarnessError as error:
@@ -154,10 +175,28 @@ class CapabilityRequestHandler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:
+        if (
+            not self._local()
+            or self.headers.get_content_type() != "application/json"
+            or self.headers.get("Transfer-Encoding")
+        ):
+            return self.send_error(403)
+        if self.path == "/ui/action":
+            return self.server.runtime.ui.post(self)
+        if (
+            self.headers.get("Origin")
+            or self.headers.get("Sec-Fetch-Site")
+            or not secrets.compare_digest(
+                self.headers.get("X-Harness-Key", "").encode(), self.server.key.encode()
+            )
+        ):
+            return self.send_error(403)
         if urlsplit(self.path).path != "/invoke":
             self._failure(
                 404,
-                HarnessError(ErrorCode.INVALID_ARGUMENT, "HTTP endpoint was not found."),
+                HarnessError(
+                    ErrorCode.INVALID_ARGUMENT, "HTTP endpoint was not found."
+                ),
             )
             return
         try:
@@ -219,7 +258,11 @@ class CapabilityRequestHandler(BaseHTTPRequestHandler):
         result = self.server.runtime.dispatch(
             plugin, command, args, request_id=request_id
         )
-        self._write_json(200, result.to_dict())
+        try:
+            self._write_json(200, result.to_dict())
+        finally:
+            if result.ok and (plugin, command) == ("resident", "shutdown"):
+                self.server.shutdown()
 
 
 class CapabilityServer:
@@ -235,12 +278,17 @@ class CapabilityServer:
         if not (0 <= port <= 65535):
             raise HarnessError(ErrorCode.INVALID_ARGUMENT, "Server port is invalid.")
         self.repository_root = repository_root.resolve()
-        self.state_path = self.repository_root / "runtime" / "server.json"
-        self.httpd = CapabilityHTTPServer(
-            self.repository_root,
-            port,
-            autostart_plugins,
-        )
+        self.state_path = self.repository_root / "runtime" / "v2" / "server.json"
+        from .local_lock import acquire
+
+        self._lock = acquire(self.repository_root, "resident.lock")
+        try:
+            self.httpd = CapabilityHTTPServer(
+                self.repository_root, port, autostart_plugins
+            )
+        except BaseException:
+            self._lock.close()
+            raise
         self._published_state: dict[str, Any] | None = None
 
     @property
@@ -253,7 +301,7 @@ class CapabilityServer:
 
     def publish_state(self) -> dict[str, Any]:
         state = self.httpd.state
-        write_json(self.state_path, state)
+        write_json(self.state_path, {**state, "key": self.httpd.key})
         self._published_state = state
         return state
 
@@ -283,7 +331,10 @@ class CapabilityServer:
 
     def close(self) -> None:
         self._remove_owned_state()
-        self.httpd.server_close()
+        try:
+            self.httpd.server_close()
+        finally:
+            self._lock.close()
 
 
 def run_server(repository_root: Path, *, port: int = 7777) -> int:

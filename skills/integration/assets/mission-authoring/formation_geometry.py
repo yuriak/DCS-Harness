@@ -1,6 +1,6 @@
 """Task-local pydcs helpers for explicit multi-unit ground geometry.
 
-Copy this file into the current runtime/workspace task and adapt the caller's
+Copy this file into the current runtime/v2/workspace task and adapt the caller's
 offsets and validation thresholds to that mission. It deliberately contains
 no battery layouts, role doctrine, or scenario defaults.
 """

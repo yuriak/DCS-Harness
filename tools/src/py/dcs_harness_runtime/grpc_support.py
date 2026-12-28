@@ -210,6 +210,13 @@ class GrpcSupport:
                 "Generated gRPC stub does not expose the described method.",
                 details={"service": resolved.service.full_name, "method": method.name},
             )
+        from .control import ticket, READ_METHODS
+
+        current = ticket.get()
+        if current and method.name not in READ_METHODS:
+            control, guard = current
+            control.preflight(guard)
+            guard["sent"] = True
         try:
             response = rpc(request_message, timeout=timeout_value)
         except Exception as error:
@@ -224,6 +231,8 @@ class GrpcSupport:
         return json_format.MessageToDict(
             response,
             preserving_proto_field_name=True,
+            always_print_fields_with_no_presence=method.name
+            in {"GetPaused", "GetTime", "GetClients"},
         )
 
     def _stub(self, service: Any) -> Any:
@@ -357,9 +366,7 @@ class GrpcSupport:
         from google.protobuf.descriptor_pb2 import FieldDescriptorProto
 
         type_name = (
-            FieldDescriptorProto.Type.Name(field.type)
-            .removeprefix("TYPE_")
-            .lower()
+            FieldDescriptorProto.Type.Name(field.type).removeprefix("TYPE_").lower()
         )
         value: dict[str, Any] = {
             "name": field.name,

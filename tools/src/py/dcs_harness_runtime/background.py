@@ -64,8 +64,19 @@ class BackgroundTaskManager:
                     "The runtime is shutting down and cannot start background tasks.",
                 )
             existing = self._tasks.get(key)
-            if existing is not None:
+            if existing is not None and existing.state not in {"stopped", "failed"}:
                 return existing
+            # Keep a bounded history when short-lived instances pick new task IDs.
+            if len(self._tasks) >= 256:
+                for old, entry in list(self._tasks.items()):
+                    if entry.thread and not entry.thread.is_alive():
+                        del self._tasks[old]
+                        if len(self._tasks) < 192:
+                            break
+            if len(self._tasks) >= 256:
+                raise HarnessError(
+                    ErrorCode.RESOURCE_BUSY, "Background task capacity reached."
+                )
             task = BackgroundTask(plugin=plugin, name=name, target=target)
             thread = threading.Thread(
                 target=self._run,
@@ -110,9 +121,7 @@ class BackgroundTaskManager:
                 "plugin": task.plugin,
                 "task": task.name,
                 "state": task.state,
-                "error_type": (
-                    task.last_error["type"] if task.last_error else None
-                ),
+                "error_type": (task.last_error["type"] if task.last_error else None),
             }
         )
 

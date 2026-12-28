@@ -32,10 +32,10 @@ from setup_support.outputs import (
 )
 
 
-SETUP_VERSION = "0.7.0"
-MINIMUM_PYTHON = (3, 10)
+SETUP_VERSION = "2.0.0rc1"
+MINIMUM_PYTHON = (3, 12)
 PYSOCKS_BOOTSTRAP_VERSION = "1.7.1"
-REQUIRED_SUBMODULES = (
+KNOWN_SUBMODULES = (
     "third_party/dcs-grpc",
     "third_party/moose",
     "third_party/mist",
@@ -71,6 +71,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Prepare and validate the DCS-Harness technical environment."
     )
+    parser.add_argument(
+        "--profile",
+        choices=("offline", "author", "live", "full", "development"),
+        default="offline",
+    )
+    parser.add_argument(
+        "--client-host", help="Explicit player-selected gRPC endpoint host"
+    )
+    parser.add_argument("--windows-profile")
+    parser.add_argument("--windows-share")
+    parser.add_argument("--local-share")
     parser.add_argument(
         "--dcs-install-dir",
         help="DCS World installation directory.",
@@ -173,11 +184,13 @@ def check_python_version() -> CheckResult:
     )
 
 
-def check_submodules(repository_root: Path) -> list[CheckResult]:
+def check_submodules(
+    repository_root: Path, required=KNOWN_SUBMODULES
+) -> list[CheckResult]:
     results: list[CheckResult] = []
     git = shutil.which("git")
 
-    for relative_path in REQUIRED_SUBMODULES:
+    for relative_path in required:
         path = repository_root / relative_path
         check_id = f"submodule_{Path(relative_path).name.replace('-', '_')}"
         if not path.is_dir() or not (path / ".git").exists():
@@ -185,7 +198,7 @@ def check_submodules(repository_root: Path) -> list[CheckResult]:
                 CheckResult(
                     check_id,
                     CheckStatus.ERROR,
-                    f"Missing submodule {relative_path}; run git submodule update --init --recursive.",
+                    f"Missing submodule {relative_path}. Run git submodule update --init {relative_path}.",
                 )
             )
             continue
@@ -238,7 +251,9 @@ def check_dcs_install(path: Path | None) -> list[CheckResult]:
         )
     ]
     executables = (path / "bin-mt" / "DCS.exe", path / "bin" / "DCS.exe")
-    existing_executables = [candidate for candidate in executables if candidate.is_file()]
+    existing_executables = [
+        candidate for candidate in executables if candidate.is_file()
+    ]
     if existing_executables:
         results.append(
             CheckResult(
@@ -408,7 +423,7 @@ def checks_data(results: Sequence[CheckResult]) -> list[dict[str, str]]:
 def collect_submodule_metadata(repository_root: Path) -> dict[str, dict[str, object]]:
     git = shutil.which("git")
     metadata: dict[str, dict[str, object]] = {}
-    for relative_path in REQUIRED_SUBMODULES:
+    for relative_path in KNOWN_SUBMODULES:
         path = repository_root / relative_path
         revision: str | None = None
         if git and path.is_dir():
@@ -465,7 +480,7 @@ def build_environment_data(
     grpc_inspection: GrpcInspection,
     client_host: str = "127.0.0.1",
 ) -> dict[str, object]:
-    venv_dir = repository_root / "runtime" / "venv"
+    venv_dir = repository_root / "runtime" / "v2" / "venv"
     return {
         "setup": {
             "status": machine_status(status),
@@ -497,7 +512,9 @@ def build_environment_data(
             "config_file": str(grpc_inspection.config_file),
             "proto_source": str(grpc_inspection.proto_source),
             "proto_source_kind": grpc_inspection.proto_source_kind,
-            "generated_stub_dir": str(repository_root / "runtime" / "generated" / "grpc"),
+            "generated_stub_dir": str(
+                repository_root / "runtime" / "v2" / "generated" / "grpc"
+            ),
         },
         "python": {
             "executable": str(venv_python_path(venv_dir)),
@@ -527,13 +544,18 @@ def venv_python_path(venv_dir: Path) -> Path:
     return venv_dir / "bin" / "python"
 
 
-def dependency_fingerprint(repository_root: Path) -> str:
+def dependency_fingerprint(repository_root: Path, profile="offline") -> str:
     digest = hashlib.sha256()
-    dependency_files = (
+    digest.update(profile.encode())
+    dependency_files = [
         repository_root / "pyproject.toml",
-        repository_root / "third_party" / "pydcs" / "setup.py",
-        repository_root / "third_party" / "pydcs" / "requirements.txt",
-    )
+        repository_root / "tools" / "upstream.json",
+    ]
+    if profile in ("author", "full", "development"):
+        dependency_files.append(repository_root / "third_party/pydcs/pyproject.toml")
+    for key, value in collect_submodule_metadata(repository_root).items():
+        if key in PROFILE_MODULES[profile]:
+            digest.update(str(value["revision"]).encode())
     for path in dependency_files:
         digest.update(str(path.relative_to(repository_root)).encode("utf-8"))
         digest.update(b"\0")
@@ -543,8 +565,12 @@ def dependency_fingerprint(repository_root: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_runtime_imports(python_executable: Path) -> bool:
-    modules = ("grpc", "grpc_tools", "google.protobuf", "yaml", "dcs", "pyproj")
+def verify_runtime_imports(python_executable: Path, profile="offline") -> bool:
+    modules = ["yaml", "packaging", "jsonschema", "lark"]
+    if profile in ("live", "full", "development"):
+        modules.extend(["grpc", "grpc_tools", "google.protobuf"])
+    if profile in ("author", "full", "development"):
+        modules.extend(["dcs", "pyproj"])
     statement = "; ".join(f"import {module}" for module in modules)
     completed = subprocess.run(
         [str(python_executable), "-c", statement],
@@ -609,9 +635,7 @@ def ensure_pip_socks_support(
         )
 
     metadata_path = bootstrap_dir / "pysocks.json"
-    metadata_url = (
-        f"https://pypi.org/pypi/PySocks/{PYSOCKS_BOOTSTRAP_VERSION}/json"
-    )
+    metadata_url = f"https://pypi.org/pypi/PySocks/{PYSOCKS_BOOTSTRAP_VERSION}/json"
     metadata_download = subprocess.run(
         [
             curl,
@@ -713,7 +737,7 @@ def ensure_pip_socks_support(
 
 
 def ensure_runtime_directories(repository_root: Path) -> CheckResult:
-    runtime_dir = repository_root / "runtime"
+    runtime_dir = repository_root / "runtime" / "v2"
     directories = (
         runtime_dir / "generated" / "grpc",
         runtime_dir / "logs",
@@ -740,10 +764,11 @@ def ensure_runtime_directories(repository_root: Path) -> CheckResult:
     )
 
 
-def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
-    runtime_dir = repository_root / "runtime"
+def prepare_runtime(
+    repository_root: Path, dry_run: bool, profile="offline"
+) -> list[CheckResult]:
+    runtime_dir = repository_root / "runtime" / "v2"
     venv_dir = runtime_dir / "venv"
-    generated_dir = runtime_dir / "generated" / "grpc"
     python_executable = venv_python_path(venv_dir)
     fingerprint_file = venv_dir / ".dcs-harness-dependencies.sha256"
 
@@ -757,7 +782,7 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
             CheckResult(
                 "python_dependencies",
                 CheckStatus.NOT_TESTED,
-                "Would install project dependencies and the local pydcs submodule.",
+                "Would install selected profile dependencies.",
             ),
         ]
 
@@ -797,7 +822,7 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
             return results
 
     try:
-        expected_fingerprint = dependency_fingerprint(repository_root)
+        expected_fingerprint = dependency_fingerprint(repository_root, profile)
         current_fingerprint = (
             fingerprint_file.read_text(encoding="utf-8").strip()
             if fingerprint_file.is_file()
@@ -813,7 +838,7 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
         )
         return results
 
-    imports_work = verify_runtime_imports(python_executable)
+    imports_work = verify_runtime_imports(python_executable, profile)
     if current_fingerprint == expected_fingerprint and imports_work:
         results.append(
             CheckResult(
@@ -824,7 +849,7 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
         )
         return results
 
-    print("Installing DCS-Harness dependencies into runtime/venv ...", flush=True)
+    print("Installing DCS-Harness dependencies into runtime/v2/venv ...", flush=True)
     completed = subprocess.run(
         [
             str(python_executable),
@@ -833,8 +858,13 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
             "install",
             "--disable-pip-version-check",
             "--no-cache-dir",
-            str(repository_root),
-            str(repository_root / "third_party" / "pydcs"),
+            str(repository_root)
+            + ("[live]" if profile in ("live", "full", "development") else ""),
+            *(
+                [str(repository_root / "third_party/pydcs"), "pyproj==3.8.0"]
+                if profile in ("author", "full", "development")
+                else []
+            ),
         ],
         check=False,
     )
@@ -843,12 +873,12 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
             CheckResult(
                 "python_dependencies",
                 CheckStatus.ERROR,
-                "Failed to install Python dependencies into runtime/venv.",
+                "Failed to install Python dependencies into runtime/v2/venv.",
             )
         )
         return results
 
-    if not verify_runtime_imports(python_executable):
+    if not verify_runtime_imports(python_executable, profile):
         results.append(
             CheckResult(
                 "python_imports",
@@ -873,7 +903,7 @@ def prepare_runtime(repository_root: Path, dry_run: bool) -> list[CheckResult]:
         CheckResult(
             "python_dependencies",
             CheckStatus.OK,
-            "Installed and verified project dependencies and local pydcs.",
+            "Installed and verified selected profile dependencies.",
         )
     )
     return results
@@ -910,6 +940,15 @@ def print_summary(
     return status
 
 
+PROFILE_MODULES = {
+    "development": ("pydcs", "dcs_grpc"),
+    "offline": (),
+    "live": ("dcs_grpc",),
+    "author": ("pydcs",),
+    "full": ("dcs_grpc", "pydcs"),
+}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
@@ -919,11 +958,60 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     platform_info = detect_platform()
+    required = [
+        "third_party/" + key.replace("_", "-") for key in PROFILE_MODULES[args.profile]
+    ]
+    results = [check_python_version(), *check_submodules(repository_root, required)]
+    if required and not has_errors(results):
+        pins = json.loads((repository_root / "tools/upstream.json").read_text())
+        for key, item in collect_submodule_metadata(repository_root).items():
+            if (
+                key in PROFILE_MODULES[args.profile]
+                and item["revision"] != pins[key]["commit"]
+            ):
+                results.append(
+                    CheckResult(
+                        key,
+                        CheckStatus.ERROR,
+                        "Unexpected source revision. Review the pinned submodule before installing.",
+                    )
+                )
+    if args.profile in ("offline", "author", "development"):
+        if not has_errors(results):
+            results.extend(prepare_runtime(repository_root, args.dry_run, args.profile))
+        if args.profile == "development" and not has_errors(results):
+            local = repository_root / "runtime/v2"
+            inspection = GrpcInspection(
+                (),
+                False,
+                None,
+                local / "environment.yaml",
+                None,
+                "127.0.0.1",
+                50051,
+                False,
+                False,
+                repository_root / "third_party/dcs-grpc/protos",
+                "pinned",
+            )
+            for diagnostic in prepare_bindings(
+                repository_root,
+                venv_python_path(local / "venv"),
+                inspection,
+                dry_run=args.dry_run,
+            ):
+                results.append(
+                    CheckResult(
+                        diagnostic.check_id,
+                        CheckStatus(diagnostic.status),
+                        diagnostic.message,
+                    )
+                )
+        print_summary(repository_root, platform_info, results, args.dry_run)
+        return int(has_errors(results))
     dcs_path, saved_games_path = collect_path_inputs(args, platform_info)
     grpc_inspection: GrpcInspection | None = None
 
-    results: list[CheckResult] = [check_python_version()]
-    results.extend(check_submodules(repository_root))
     results.extend(check_dcs_install(dcs_path))
     results.extend(check_saved_games(saved_games_path))
 
@@ -954,11 +1042,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             )
         else:
-            results.extend(prepare_runtime(repository_root, dry_run=args.dry_run))
+            results.extend(
+                prepare_runtime(
+                    repository_root, dry_run=args.dry_run, profile=args.profile
+                )
+            )
             if not has_errors(results):
                 bindings = prepare_bindings(
                     repository_root,
-                    venv_python_path(repository_root / "runtime" / "venv"),
+                    venv_python_path(repository_root / "runtime" / "v2" / "venv"),
                     grpc_inspection,
                     dry_run=args.dry_run,
                 )
@@ -972,9 +1064,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
 
     generated_at = datetime.now(timezone.utc).isoformat()
-    environment_path = repository_root / "config" / "environment.yaml"
-    report_path = repository_root / "runtime" / "setup_report.json"
-    log_path = repository_root / "runtime" / "logs" / "setup.log"
+    environment_path = repository_root / "runtime" / "v2" / "environment.yaml"
+    report_path = repository_root / "runtime" / "v2" / "setup_report.json"
+    log_path = repository_root / "runtime" / "v2" / "logs" / "setup.log"
     environment_written = False
 
     if args.dry_run:
@@ -1006,10 +1098,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             saved_games_path=saved_games_path,
             grpc_inspection=grpc_inspection,
             client_host=(
-                read_existing_client_host(environment_path) or "127.0.0.1"
+                args.client_host
+                or read_existing_client_host(environment_path)
+                or "127.0.0.1"
             ),
         )
         try:
+            environment["host_paths"] = {
+                "profile": args.windows_profile,
+                "windows": args.windows_share,
+                "local": args.local_share,
+            }
             write_yaml(environment_path, environment)
         except OSError as error:
             results.append(

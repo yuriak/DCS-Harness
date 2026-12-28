@@ -1,0 +1,196 @@
+"""Central acceptance entry. No game, real Agent, installation or live service."""
+
+import argparse
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITES = {
+    "offline": (
+        "A01–08 A10 A11 A14–17 A20",
+        "Core fixtures and regression, telemetry twice",
+    ),
+    "adapters": (
+        "A04–06 A09 A12 A13 A17 A18",
+        "Independent SDK, simulated endpoints and Lua fixture",
+    ),
+    "interop": ("A19", "Explicitly configured external offline tools only"),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=(*SUITES, "all-offline"), default="offline")
+    parser.add_argument(
+        "--addons",
+        type=Path,
+        help="Trusted independent Addons tree. Never discovered from an untrusted search path.",
+    )
+    parser.add_argument(
+        "--config", type=Path, help="Opt into real offline tool execution for A19"
+    )
+    parser.add_argument("--candidate", default="2.0.0rc1")
+    parser.add_argument("--output", type=Path, help="New evidence folder")
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="List without running tests or creating output files",
+    )
+    args = parser.parse_args()
+    tree = (args.addons or ROOT.parent / "DCS-Harness-Addons").resolve()
+    if not args.addons and not tree.is_dir():
+        tree = ROOT / ".local/DCS-Harness-Addons"
+    selected = list(SUITES) if args.suite == "all-offline" else [args.suite]
+    if args.list:
+        print(
+            json.dumps({k: SUITES[k] for k in selected}, ensure_ascii=False, indent=2)
+        )
+        return 0
+    out = (
+        args.output or ROOT / "runtime/v2/verification" / str(time.time_ns())
+    ).resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    report = {
+        "candidate": args.candidate,
+        "python": sys.version,
+        "platform": platform.platform(),
+        "started": time.time(),
+        "results": [],
+    }
+    report["selected"] = selected
+    report["pins"] = json.loads(
+        (ROOT / "tools/upstream.json").read_text(encoding="utf8")
+    )
+    if "offline" in selected:
+        report["static_version"] = "2.0.0rc1"
+
+    def record(name, status, **extra):
+        report["results"].append({"name": name, "status": status, **extra})
+        (out / "manifest.json").write_text(
+            json.dumps(report, indent=2), encoding="utf8"
+        )
+
+    def run(name, cmd, env=None):
+        start = time.monotonic()
+        path = out / (name + ".log")
+        try:
+            with path.open("xb") as log:
+                code = subprocess.run(
+                    cmd,
+                    cwd=ROOT,
+                    env=env,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    timeout=1200,
+                ).returncode
+            status = (
+                "blocked" if code == 2 and name == "A19" else "fail" if code else "pass"
+            )
+            if not code and name != "A19":
+                log = path.read_text(encoding="utf8", errors="replace")
+                if "Ran 0 tests" in log:
+                    status = "fail"
+                elif "skipped=" in log:
+                    status = "blocked"
+            record(
+                name,
+                status,
+                exit=code,
+                elapsed_ms=round(1000 * (time.monotonic() - start)),
+                evidence=path.name,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            record(name, "fail", reason=type(exc).__name__, evidence=path.name)
+
+    python = sys.executable
+    if "offline" in selected:
+        if not (ROOT / "runtime/v2/generated/grpc/dcs_grpc").is_dir():
+            record(
+                "A02 bindings",
+                "blocked",
+                reason="Prepare --profile development before running the complete regression.",
+            )
+        for catalog in ("aircraft", "geo"):
+            run(
+                "catalog-" + catalog,
+                [
+                    python,
+                    str(ROOT / "tools" / ("build_" + catalog + "_catalog.py")),
+                    "--check",
+                ],
+            )
+        run("core", [python, "-m", "unittest", "discover", "-v", "-s", "tests"])
+        run(
+            "telemetry-repeat",
+            [
+                python,
+                "-m",
+                "unittest",
+                "discover",
+                "-v",
+                "-s",
+                "tests",
+                "-p",
+                "test_telemetry*.py",
+            ],
+        )
+    if "adapters" in selected:
+        if not (tree / "tests").is_dir():
+            record("adapters", "blocked", reason="Specify --addons")
+        else:
+            run(
+                "adapters",
+                [python, "-m", "unittest", "discover", "-v", "-s", str(tree / "tests")],
+            )
+            run(
+                "distribution",
+                [
+                    python,
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-v",
+                    "-s",
+                    "tests",
+                    "-p",
+                    "test_distribution.py",
+                ],
+                {**os.environ, "DCS_REVIEWED_ADDONS": str(tree)},
+            )
+    if "interop" in selected:
+        if (
+            not args.config
+            or not args.config.is_file()
+            or not (tree / "tests/interop.py").is_file()
+        ):
+            record(
+                "A19",
+                "blocked",
+                reason="Supply --addons and --config based on tests/interop.example.json.",
+            )
+        else:
+            run(
+                "A19",
+                [
+                    python,
+                    str(tree / "tests/interop.py"),
+                    "--core",
+                    str(ROOT),
+                    "--config",
+                    str(args.config.resolve()),
+                    "--output",
+                    str(out / "A19"),
+                ],
+            )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    statuses = {r["status"] for r in report["results"]}
+    return 1 if "fail" in statuses else 2 if "blocked" in statuses else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

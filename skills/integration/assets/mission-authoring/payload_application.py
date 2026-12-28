@@ -1,6 +1,6 @@
 """Task-local application and read-only validation of cataloged pydcs loadouts.
 
-Copy this file beside the current authorer under runtime/workspace/. Validate
+Copy this file beside the current authorer under runtime/v2/workspace/. Validate
 the proposed aircraft/pylon/CLSID plan through the catalog capability first.
 This helper converts that plan to the pinned pydcs shape; it does not decide
 which weapons a mission should carry.

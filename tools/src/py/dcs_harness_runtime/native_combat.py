@@ -70,6 +70,15 @@ class NativeCombatObserver:
         try:
             while not stop_event.is_set():
                 try:
+                    control = getattr(
+                        getattr(self.context, "runtime", None), "control", None
+                    )
+                    if control and (
+                        control.mode != "active"
+                        or control.epoch != self._read_session()
+                    ):
+                        stop_event.wait(1)
+                        continue
                     self.poll_once()
                     delay = self.poll_interval
                 except sqlite3.Error as error:
@@ -114,7 +123,24 @@ class NativeCombatObserver:
             installed = self._installed
             store = self._store
 
-        response = self._evaluate(self._poll_code(cursor, install=not installed))
+        control = getattr(getattr(self.context, "runtime", None), "control", None)
+        code = self._poll_code(cursor, install=not installed)
+        if control is None:
+            response = self._evaluate(code)
+        else:
+            from .control import ticket
+
+            guard = {
+                **control.snapshot(),
+                "session_epoch": session_before,
+                "deadline": time.monotonic() + POLL_TIMEOUT_SECONDS,
+            }
+            control.check(guard)
+            token = ticket.set((control, guard))
+            try:
+                response = self._evaluate(code)
+            finally:
+                ticket.reset(token)
         session_after = self._read_session()
         if session_after != session_before:
             with self._lock:
@@ -221,7 +247,9 @@ class NativeCombatObserver:
             {},
             timeout=POLL_TIMEOUT_SECONDS,
         )
-        session_id = response.get("session_id") if isinstance(response, Mapping) else None
+        session_id = (
+            response.get("session_id") if isinstance(response, Mapping) else None
+        )
         if isinstance(session_id, bool) or not isinstance(session_id, (str, int)):
             raise HarnessError(
                 ErrorCode.GRPC_CALL_FAILED,
@@ -232,9 +260,11 @@ class NativeCombatObserver:
     def _evaluate(self, code: str) -> Any:
         if self._evaluator is not None:
             return self._evaluator(code)
-        return LuaSupport(self.context).eval(
-            code, timeout=POLL_TIMEOUT_SECONDS
-        ).get("result")
+        return (
+            LuaSupport(self.context)
+            .eval(code, timeout=POLL_TIMEOUT_SECONDS)
+            .get("result")
+        )
 
     def _poll_code(self, cursor: int, *, install: bool) -> str:
         call = f"\nreturn DCS_HARNESS_COMBAT_POLL({cursor}, {POLL_BATCH_LIMIT})"
@@ -280,7 +310,9 @@ class NativeCombatObserver:
         oldest = _nonnegative_integer(value.get("oldest_sequence"), "oldest_sequence")
         latest = _nonnegative_integer(value.get("latest_sequence"), "latest_sequence")
         overwritten = _nonnegative_integer(value.get("overwritten"), "overwritten")
-        errors = _nonnegative_integer(value.get("extraction_errors"), "extraction_errors")
+        errors = _nonnegative_integer(
+            value.get("extraction_errors"), "extraction_errors"
+        )
         if not isinstance(value.get("gap"), bool):
             raise HarnessError(
                 ErrorCode.LUA_EXECUTION_FAILED,
@@ -299,7 +331,9 @@ class NativeCombatObserver:
                     ErrorCode.LUA_EXECUTION_FAILED,
                     "Native combat observer event is not an object.",
                 )
-            sequence = _nonnegative_integer(item.get("native_sequence"), "native_sequence")
+            sequence = _nonnegative_integer(
+                item.get("native_sequence"), "native_sequence"
+            )
             mission_time = item.get("mission_time")
             event_type = item.get("event_type")
             if (

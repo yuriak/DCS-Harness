@@ -147,7 +147,7 @@ class GeoCatalogTests(unittest.TestCase):
         self.assertEqual(len(maps), 1)
         caucasus = maps[0]
         self.assertEqual(caucasus["id"], "caucasus")
-        self.assertEqual(caucasus["data_version"], "2026-08-31.1")
+        self.assertEqual(caucasus["data_version"], "2026-12-28.1")
         self.assertEqual(
             caucasus["kinds"],
             {
@@ -169,7 +169,7 @@ class GeoCatalogTests(unittest.TestCase):
         self.assertEqual(caucasus["location_count"], 62)
         self.assertEqual(
             caucasus["sources"]["pydcs-airports"]["revision"],
-            "e20f328390aecaac2a7f82444b4f5a96ac6bb2c3",
+            "c6e16c862faf8063daff190a2495f3d3f60ad11e",
         )
         self.assertEqual(
             caucasus["sources"]["wikidata-cities"]["license"], "CC0-1.0"
@@ -312,10 +312,10 @@ class GeoPluginTests(unittest.TestCase):
     def setUp(self) -> None:
         self.context = Context(
             repository_root=REPOSITORY_ROOT,
-            environment_path=REPOSITORY_ROOT / "config" / "environment.yaml",
+            environment_path=REPOSITORY_ROOT / "runtime" / "v2" / "environment.yaml",
             environment={},
-            runtime_root=REPOSITORY_ROOT / "runtime",
-            generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+            runtime_root=REPOSITORY_ROOT / "runtime" / "v2",
+            generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
         )
 
     def test_status_maps_and_plugin_contract(self) -> None:
@@ -422,7 +422,7 @@ class GeoLiveTests(unittest.TestCase):
     def setUp(self) -> None:
         self.context = Context(
             repository_root=REPOSITORY_ROOT,
-            environment_path=REPOSITORY_ROOT / "config" / "environment.yaml",
+            environment_path=REPOSITORY_ROOT / "runtime" / "v2" / "environment.yaml",
             environment={
                 "setup": {"status": "READY"},
                 "grpc": {
@@ -431,8 +431,8 @@ class GeoLiveTests(unittest.TestCase):
                     "eval_enabled": True,
                 },
             },
-            runtime_root=REPOSITORY_ROOT / "runtime",
-            generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+            runtime_root=REPOSITORY_ROOT / "runtime" / "v2",
+            generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
         )
         self.channel = FakeChannel()
         self.context._grpc_channel = self.channel

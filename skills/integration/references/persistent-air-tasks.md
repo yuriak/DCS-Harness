@@ -32,7 +32,7 @@ Harness timeout.
 
 ## Pinned authoring surfaces
 
-**[stable API fact]** At pinned pydcs
+**[historical behavior]** Verify against c6e16c8 before relying on these recipes. They were recorded at pydcs
 `e20f328390aecaac2a7f82444b4f5a96ac6bb2c3`:
 
 - `Mission.patrol_flight()`/`patrol_flight_to_group()` creates a CAP group,

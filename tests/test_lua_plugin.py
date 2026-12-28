@@ -80,11 +80,11 @@ class LuaPluginTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name).resolve()
-        (self.root / "runtime" / "workspace").mkdir(parents=True)
-        (self.root / "runtime" / "plugins" / "lua").mkdir(parents=True)
+        (self.root / "runtime" / "v2" / "workspace").mkdir(parents=True)
+        (self.root / "runtime" / "v2" / "plugins" / "lua").mkdir(parents=True)
         self.context = Context(
             repository_root=self.root,
-            environment_path=self.root / "config" / "environment.yaml",
+            environment_path=self.root / "runtime" / "v2" / "environment.yaml",
             environment={
                 "setup": {"status": "READY"},
                 "grpc": {
@@ -93,8 +93,8 @@ class LuaPluginTests(unittest.TestCase):
                     "eval_enabled": True,
                 },
             },
-            runtime_root=self.root / "runtime",
-            generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+            runtime_root=self.root / "runtime" / "v2",
+            generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
         )
         self.channel = FakeChannel()
         self.context._grpc_channel = self.channel
@@ -164,31 +164,31 @@ class LuaPluginTests(unittest.TestCase):
                 self.assertEqual(raised.exception.code, ErrorCode.GRPC_CALL_FAILED)
 
     def test_allowed_workspace_file_is_evaluated(self) -> None:
-        path = self.root / "runtime" / "workspace" / "debug.lua"
+        path = self.root / "runtime" / "v2" / "workspace" / "debug.lua"
         path.write_text("return 42\n", encoding="utf-8")
         self.respond("42")
-        result = self.support.eval_file("runtime/workspace/debug.lua")
+        result = self.support.eval_file("runtime/v2/workspace/debug.lua")
         self.assertEqual(
             result,
-            {"result": 42, "path": "runtime/workspace/debug.lua"},
+            {"result": 42, "path": "runtime/v2/workspace/debug.lua"},
         )
         self.assertEqual(self.channel.calls[-1]["request"].lua, "return 42\n")
 
     def test_allowed_plugin_lua_file_is_evaluated(self) -> None:
-        path = self.root / "runtime" / "plugins" / "lua" / "helpers.lua"
+        path = self.root / "runtime" / "v2" / "plugins" / "lua" / "helpers.lua"
         path.write_text("return nil\n", encoding="utf-8")
         self.respond("null")
         result = self.support.eval_file(path.as_posix())
         self.assertIsNone(result["result"])
 
     def test_disallowed_and_invalid_paths_are_rejected(self) -> None:
-        text_file = self.root / "runtime" / "workspace" / "notes.txt"
+        text_file = self.root / "runtime" / "v2" / "workspace" / "notes.txt"
         text_file.write_text("not lua", encoding="utf-8")
         cases = (
             "../outside.lua",
             str(REPOSITORY_ROOT / "pyproject.toml"),
-            "runtime/workspace/notes.txt",
-            "runtime/workspace/missing.lua",
+            "runtime/v2/workspace/notes.txt",
+            "runtime/v2/workspace/missing.lua",
         )
         for path in cases:
             with self.subTest(path=path), self.assertRaises(HarnessError) as raised:
@@ -199,7 +199,7 @@ class LuaPluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as outside_directory:
             outside = Path(outside_directory) / "secret.lua"
             outside.write_text("return 'secret'", encoding="utf-8")
-            link = self.root / "runtime" / "workspace" / "linked.lua"
+            link = self.root / "runtime" / "v2" / "workspace" / "linked.lua"
             link.symlink_to(outside)
             with self.assertRaises(HarnessError) as raised:
                 self.support.resolve_file(str(link))
@@ -213,7 +213,7 @@ class LuaPluginTests(unittest.TestCase):
             set(metadata["commands"]), {"eval", "eval-file", "load-file"}
         )
 
-        path = self.root / "runtime" / "plugins" / "lua" / "definitions.lua"
+        path = self.root / "runtime" / "v2" / "plugins" / "lua" / "definitions.lua"
         path.write_text("HARNESS_TEST_VALUE = 7\nreturn true\n", encoding="utf-8")
         self.respond("true")
         loaded = resolver.load(spec)

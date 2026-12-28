@@ -82,7 +82,7 @@ def normalized(raw: dict) -> dict:
 def ready_context(root: Path) -> Context:
     return Context(
         repository_root=root,
-        environment_path=root / "config" / "environment.yaml",
+        environment_path=root / "runtime" / "v2" / "environment.yaml",
         environment={
             "setup": {"status": "READY"},
             "grpc": {
@@ -91,8 +91,8 @@ def ready_context(root: Path) -> Context:
                 "eval_enabled": True,
             },
         },
-        runtime_root=root / "runtime",
-        generated_root=root / "runtime" / "generated",
+        runtime_root=root / "runtime" / "v2",
+        generated_root=root / "runtime" / "v2" / "generated",
     )
 
 
@@ -386,8 +386,8 @@ class NativeObserverTests(unittest.TestCase):
 
             observer = NativeCombatObserver(
                 ready_context(root),
-                EventStoreCatalog(root / "runtime" / "events", root),
-                LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl"),
+                EventStoreCatalog(root / "runtime" / "v2" / "events", root),
+                LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl"),
                 session_reader=lambda: "7",
                 evaluator=evaluate,
             )
@@ -409,8 +409,8 @@ class NativeObserverTests(unittest.TestCase):
             sessions = iter(("1", "2"))
             observer = NativeCombatObserver(
                 ready_context(root),
-                EventStoreCatalog(root / "runtime" / "events", root),
-                LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl"),
+                EventStoreCatalog(root / "runtime" / "v2" / "events", root),
+                LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl"),
                 session_reader=lambda: next(sessions),
                 evaluator=lambda code: {
                     "available": True,
@@ -428,15 +428,15 @@ class NativeObserverTests(unittest.TestCase):
                 observer.poll_once()
             self.assertEqual(observer.status()["session_id"], "2")
             self.assertEqual(observer.status()["cursor"], 0)
-            self.assertEqual(EventStoreCatalog(root / "runtime" / "events", root).select("1").count(), 0)
+            self.assertEqual(EventStoreCatalog(root / "runtime" / "v2" / "events", root).select("1").count(), 0)
 
     def test_event_collector_reads_native_only_current_store(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self._copy_source(root)
             context = ready_context(root)
-            stores = EventStoreCatalog(root / "runtime" / "events", root)
-            logger = LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl")
+            stores = EventStoreCatalog(root / "runtime" / "v2" / "events", root)
+            logger = LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl")
             observer = NativeCombatObserver(
                 context,
                 stores,

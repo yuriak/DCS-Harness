@@ -29,6 +29,7 @@ ALLOWED_QUERY_ARGUMENTS = {
     "event_type",
     "event_types",
     "after_id",
+    "ascending",
     "initiator_unit",
     "initiator_group",
     "target_unit",
@@ -52,6 +53,10 @@ def describe() -> dict[str, Any]:
         "autostart": PLUGIN_AUTOSTART,
         "commands": {
             "status": {"description": "Show event collector and ledger status."},
+            "wait": {
+                "description": "Oldest first, after_id, session_epoch, timeout and wait_id."
+            },
+            "cancel": {"description": "Interrupt one wait_id."},
             "recent": {
                 "description": "Return a bounded newest-first event list.",
                 "arguments": {
@@ -75,8 +80,14 @@ def describe() -> dict[str, Any]:
                     "event_type": {"type": "string", "required": False},
                     "event_types": {"type": "array[string]", "required": False},
                     "after_id": {"type": "integer", "required": False},
-                    "initiator_unit": {"type": ["string", "integer"], "required": False},
-                    "initiator_group": {"type": ["string", "integer"], "required": False},
+                    "initiator_unit": {
+                        "type": ["string", "integer"],
+                        "required": False,
+                    },
+                    "initiator_group": {
+                        "type": ["string", "integer"],
+                        "required": False,
+                    },
                     "target_unit": {"type": ["string", "integer"], "required": False},
                     "target_group": {"type": ["string", "integer"], "required": False},
                     "unit": {"type": ["string", "integer"], "required": False},
@@ -104,9 +115,7 @@ def describe() -> dict[str, Any]:
 
 
 def start(context: Any, runtime: Any) -> EventCollector:
-    stores = EventStoreCatalog(
-        context.runtime_root / "events", context.repository_root
-    )
+    stores = EventStoreCatalog(context.runtime_root / "events", context.repository_root)
     collector = EventCollector(context, stores, context.runtime.runtime_logger)
     runtime.state = collector
     runtime.start_background("event-stream", collector.run)
@@ -260,11 +269,16 @@ def _combat_view(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     result: dict[int, dict[str, Any]] = {}
     # Arrival order differs between the stream and the polled native observer.
     # At equal simulation times, process evidence before terminal losses.
-    for event in sorted(events, key=lambda item: (
-        item.get("mission_time") if item.get("mission_time") is not None else float("inf"),
-        {"hit": 0, "kill": 1}.get(item["event_type"], 2),
-        item["id"],
-    )):
+    for event in sorted(
+        events,
+        key=lambda item: (
+            item.get("mission_time")
+            if item.get("mission_time") is not None
+            else float("inf"),
+            {"hit": 0, "kill": 1}.get(item["event_type"], 2),
+            item["id"],
+        ),
+    ):
         normalized = event.get("normalized")
         normalized = normalized if isinstance(normalized, Mapping) else {}
         event_type = event["event_type"]

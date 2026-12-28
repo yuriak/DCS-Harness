@@ -1,5 +1,7 @@
 # Task-local runtime extensions
 
+Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+
 Runtime code lets an Agent reuse task-local operations without turning every
 mission need into durable Harness infrastructure.
 
@@ -7,10 +9,10 @@ mission need into durable Harness infrastructure.
 
 ~~~text
 one-off action
--> direct grpc or lua invocation
+-> guarded grpc or lua invocation
 
 repeated task-local sequence
--> code in runtime/workspace/
+-> code in runtime/v2/workspace/
 
 repeated reusable task-local capability
 -> runtime plugin
@@ -28,7 +30,7 @@ mission benefits from composition.
 Place task-local Python plugins directly under:
 
 ~~~text
-runtime/plugins/py/<name>.py
+runtime/v2/plugins/py/<name>.py
 ~~~
 
 Plugin names use the current resolver lowercase identifier convention. A
@@ -52,9 +54,7 @@ or start a resident plugin that is not running.
 Do not copy a contract from this summary when precision matters. Inspect
 tools/src/py/dcs_harness_runtime/plugin_api.py and a small current built-in.
 
-Use the built-in plugins validate command on the exact name or allowed path
-before depending on a new plugin. Use plugins describe to confirm its current
-surface and whether it exposes a fast report.
+For scratch plugins, validate checks Python syntax and describe returns static metadata. Review the module before explicitly invoking it. An invocation runs local Python with your permissions. Use a reviewed Addon for reusable code and an explicit activation lifecycle.
 
 ## Lifetime choice
 
@@ -68,8 +68,8 @@ unmanaged threads. Already-started resident plugins are not hot-swapped.
 
 ## Workspace and Lua helpers
 
-Use runtime/workspace/ for one-off scripts, generated inputs, intermediate
-artifacts, and task reports. Use runtime/plugins/lua/ for reusable Lua files
+Use runtime/v2/workspace/ for one-off scripts, generated inputs, intermediate
+artifacts, and task reports. Use runtime/v2/plugins/lua/ for reusable Lua files
 that the lua capability may load.
 
 Keep outputs bounded, JSON-safe, and suitable for the canonical result

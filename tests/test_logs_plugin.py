@@ -27,7 +27,7 @@ class LogFollowerTests(unittest.TestCase):
             root = Path(temporary).resolve()
             source = root / "saved-games" / "Logs" / "dcs.log"
             follower = LogFollower(
-                "dcs", source, root / "runtime" / "logs" / "dcs", root
+                "dcs", source, root / "runtime" / "v2" / "logs" / "dcs", root
             )
 
             self.assertIsNone(follower.poll())
@@ -55,7 +55,7 @@ class LogFollowerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             source = root / "dcs.log"
-            mirror_root = root / "runtime" / "logs" / "dcs"
+            mirror_root = root / "runtime" / "v2" / "logs" / "dcs"
             source.write_bytes(b"A\nB\n")
             follower = LogFollower("dcs", source, mirror_root, root)
             follower.poll()
@@ -92,7 +92,7 @@ class LogFollowerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             source = root / "dcs.log"
-            mirror_root = root / "runtime" / "logs" / "dcs"
+            mirror_root = root / "runtime" / "v2" / "logs" / "dcs"
             source.write_bytes(b"before\n")
             first = LogFollower("dcs", source, mirror_root, root)
             first.poll()
@@ -221,7 +221,7 @@ class LogsPluginIntegrationTests(unittest.TestCase):
                 result = runtime.dispatch("logs", "status")
             self.assertFalse(result.ok)
             self.assertEqual(result.error.code, ErrorCode.CAPABILITY_UNAVAILABLE.value)
-            self.assertFalse((root / "runtime" / "logs" / "dcs").exists())
+            self.assertFalse((root / "runtime" / "v2" / "logs" / "dcs").exists())
 
     def test_logs_is_an_explicit_autostart_builtin(self) -> None:
         self.assertIn("logs", AUTOSTART_BUILTINS)

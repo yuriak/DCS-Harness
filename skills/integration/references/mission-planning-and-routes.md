@@ -13,7 +13,7 @@ mission file.
 operations, pinned authoring surfaces, and validation evidence. The Agent and
 Human decide the scenario's territory, objectives, force posture, route intent,
 and acceptable risk. Keep those decisions in the current task under
-`runtime/workspace/`; do not turn them into a universal planner or core doctrine.
+`runtime/v2/workspace/`; do not turn them into a universal planner or core doctrine.
 
 Static geography is planning evidence, not current battlefield truth. Confirm
 live ownership, surviving units, weather, and active threats through current

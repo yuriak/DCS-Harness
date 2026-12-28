@@ -22,8 +22,8 @@ def discover_repository_root() -> Path:
 
 def _runtime_python(repository_root: Path) -> Path:
     if sys.platform == "win32":
-        return repository_root / "runtime" / "venv" / "Scripts" / "python.exe"
-    return repository_root / "runtime" / "venv" / "bin" / "python"
+        return repository_root / "runtime" / "v2" / "venv" / "Scripts" / "python.exe"
+    return repository_root / "runtime" / "v2" / "venv" / "bin" / "python"
 
 
 def _running_in_runtime_venv(target: Path, prefix: str | Path | None = None) -> bool:
@@ -58,7 +58,7 @@ class CanonicalArgumentParser(argparse.ArgumentParser):
 
 def parse_request(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = CanonicalArgumentParser(
-        description="Invoke a DCS-Harness capability plugin."
+        description="DCS-Harness 2.0 | doctor, capabilities, describe NAME, addons, examples, mission, debrief, session, events, agent, subscriptions, inbox, control, ui, serve. Use --args-json - for private stdin."
     )
     parser.add_argument(
         "--backend",
@@ -87,7 +87,11 @@ def _parse_plugin_args(namespace: argparse.Namespace) -> dict[str, Any]:
     from dcs_harness_runtime.result import ErrorCode, HarnessError
 
     try:
-        value = json.loads(namespace.args_json)
+        value = json.loads(
+            sys.stdin.read(1048577)
+            if namespace.args_json == "-"
+            else namespace.args_json
+        )
     except json.JSONDecodeError as error:
         raise HarnessError(
             ErrorCode.INVALID_ARGUMENT,
@@ -109,6 +113,10 @@ def _normalize_target(
 ) -> tuple[str, str]:
     if plugin == "status" and not command and not plugin_args:
         return "plugins", "status"
+    if not command and plugin in ("doctor", "capabilities", "ui"):
+        return plugin, {"doctor": "status", "capabilities": "list", "ui": "start"}[
+            plugin
+        ]
     return plugin, command
 
 
@@ -127,28 +135,33 @@ def invoke_request(
 
     def dispatch_direct():
         with CapabilityRuntime(repository_root, mode="direct") as runtime:
-            return runtime.dispatch(
-                plugin, command, args, request_id=request_id
-            )
+            return runtime.dispatch(plugin, command, args, request_id=request_id)
 
+    from dcs_harness_runtime.routes import direct
+
+    safe = direct(plugin, command)
+    if backend == "direct" and not safe:
+        raise HarnessError(
+            ErrorCode.CAPABILITY_UNAVAILABLE, "Use the resident for this operation."
+        )
     if backend == "direct":
         return dispatch_direct()
 
     client = ServerClient(repository_root)
     if backend == "server":
-        return client.invoke(
-            plugin, command, args, request_id=request_id
-        )
+        return client.invoke(plugin, command, args, request_id=request_id)
 
     try:
         state = client.wait_until_ready()
-        return client.invoke(
-            plugin, command, args, request_id=request_id, state=state
-        )
     except HarnessError as error:
-        if error.code is not ErrorCode.SERVER_UNAVAILABLE:
+        if error.code is not ErrorCode.SERVER_UNAVAILABLE or (error.details or {}).get(
+            "server_api_version"
+        ):
             raise
-        return dispatch_direct()
+        if safe:
+            return dispatch_direct()
+        state = client.ensure_started(repository_root)
+    return client.invoke(plugin, command, args, request_id=request_id, state=state)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -175,6 +188,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "A plugin name and command are required.",
             )
         plugin_args = _parse_plugin_args(namespace)
+        if plugin == "describe" and command != "show":
+            plugin_args["name"] = command
+            command = "show"
+        if (
+            plugin == "agent"
+            and command in ("pair", "connect")
+            and namespace.args_json != "-"
+        ):
+            raise HarnessError(
+                ErrorCode.INVALID_ARGUMENT,
+                "Send private pairing data via --args-json -",
+            )
         result = invoke_request(
             repository_root,
             backend=namespace.backend,
@@ -191,9 +216,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             command=command,
             error=error,
             meta={
-                "backend": (
-                    namespace.backend if "namespace" in locals() else "none"
-                ),
+                "backend": (namespace.backend if "namespace" in locals() else "none"),
                 "backend_requested": (
                     namespace.backend if "namespace" in locals() else None
                 ),

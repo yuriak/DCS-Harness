@@ -4,11 +4,11 @@
   "generator": {
     "name": "tools/build_aircraft_catalog.py",
     "version": "1",
-    "generated_at": "2026-09-04T10:31:28Z"
+    "generated_at": "2026-12-28T09:28:58Z"
   },
   "source": {
     "type": "pinned_pydcs",
-    "revision": "e20f328390aecaac2a7f82444b4f5a96ac6bb2c3",
+    "revision": "c6e16c862faf8063daff190a2495f3d3f60ad11e",
     "paths": [
       "third_party/pydcs/dcs/planes.py",
       "third_party/pydcs/dcs/helicopters.py",
@@ -26,8 +26,8 @@
     "aircraft": 170,
     "fixed_wing": 144,
     "helicopter": 26,
-    "stores": 1503,
-    "pylon_compatibility_entries": 14420,
+    "stores": 1508,
+    "pylon_compatibility_entries": 14439,
     "declared_pylons_without_definition": 15
   },
   "source_warnings": [
@@ -1901,64 +1901,6 @@
         {
           "index": 2,
           "definition_available": true,
-          "allowed_store_count": 30,
-          "allowed_store_clsids": [
-            "LAU_117_AGM_65F",
-            "{00F5DAC4-0466-4122-998F-B1A298E34113}",
-            "{0D33DDAE-524F-4A4E-B5B8-621754FE3ADE}",
-            "{174C6E6D-0C3D-42ff-BCB3-0853CB371F5C}",
-            "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
-            "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
-            "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
-            "{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}",
-            "{AB8B8299-F1CC-4359-89B5-2172E0CF4A5A}",
-            "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
-            "{AGM_62_I}",
-            "{AGM_84D}",
-            "{AGM_84E}",
-            "{B06DD79A-F21E-4EB9-BD9D-AB3844618C93}",
-            "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
-            "{BDU_45B}",
-            "{BDU_45}",
-            "{CAE48299-A294-4bad-8EE6-89EFC5DCDF00}",
-            "{DB769D48-67D7-42ED-A2BE-108D566C8B1E}",
-            "{F16A4DE0-116C-4A71-97F0-2CF85B0313EC}",
-            "{F3EFE0AB-E91A-42D8-9CA2-B63C91ED570A}",
-            "{FD90A1DC-9147-49FA-BF56-CB83EF0BD32B}",
-            "{HB_A6E_AERO1D_EMPTY}",
-            "{HB_A6E_AERO1D}",
-            "{HB_A6E_LAU7_AIM9L}",
-            "{HB_A6E_LAU7_AIM9M}",
-            "{HB_A6E_MER}",
-            "{HB_A6E_TER}",
-            "{LAU_34_AGM_45A}",
-            "{Mk82SNAKEYE}"
-          ]
-        },
-        {
-          "index": 3,
-          "definition_available": true,
-          "allowed_store_count": 14,
-          "allowed_store_clsids": [
-            "{00F5DAC4-0466-4122-998F-B1A298E34113}",
-            "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
-            "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
-            "{AB8B8299-F1CC-4359-89B5-2172E0CF4A5A}",
-            "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
-            "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
-            "{BDU_45B}",
-            "{BDU_45}",
-            "{HB_A6E_AERO1D_EMPTY}",
-            "{HB_A6E_AERO1D}",
-            "{HB_A6E_D704}",
-            "{HB_A6E_MER}",
-            "{HB_A6E_TER}",
-            "{Mk82SNAKEYE}"
-          ]
-        },
-        {
-          "index": 4,
-          "definition_available": true,
           "allowed_store_count": 31,
           "allowed_store_clsids": [
             "LAU_117_AGM_65F",
@@ -1978,6 +1920,67 @@
             "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
             "{BDU_45B}",
             "{BDU_45}",
+            "{C40A1E3A-DD05-40D9-85A4-217729E37FAE}",
+            "{CAE48299-A294-4bad-8EE6-89EFC5DCDF00}",
+            "{DB769D48-67D7-42ED-A2BE-108D566C8B1E}",
+            "{F16A4DE0-116C-4A71-97F0-2CF85B0313EC}",
+            "{F3EFE0AB-E91A-42D8-9CA2-B63C91ED570A}",
+            "{FD90A1DC-9147-49FA-BF56-CB83EF0BD32B}",
+            "{HB_A6E_AERO1D_EMPTY}",
+            "{HB_A6E_AERO1D}",
+            "{HB_A6E_LAU7_AIM9L}",
+            "{HB_A6E_LAU7_AIM9M}",
+            "{HB_A6E_MER}",
+            "{HB_A6E_TER}",
+            "{LAU_34_AGM_45A}",
+            "{Mk82SNAKEYE}"
+          ]
+        },
+        {
+          "index": 3,
+          "definition_available": true,
+          "allowed_store_count": 15,
+          "allowed_store_clsids": [
+            "{00F5DAC4-0466-4122-998F-B1A298E34113}",
+            "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
+            "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
+            "{AB8B8299-F1CC-4359-89B5-2172E0CF4A5A}",
+            "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
+            "{AWW-13}",
+            "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
+            "{BDU_45B}",
+            "{BDU_45}",
+            "{HB_A6E_AERO1D_EMPTY}",
+            "{HB_A6E_AERO1D}",
+            "{HB_A6E_D704}",
+            "{HB_A6E_MER}",
+            "{HB_A6E_TER}",
+            "{Mk82SNAKEYE}"
+          ]
+        },
+        {
+          "index": 4,
+          "definition_available": true,
+          "allowed_store_count": 32,
+          "allowed_store_clsids": [
+            "LAU_117_AGM_65F",
+            "{00F5DAC4-0466-4122-998F-B1A298E34113}",
+            "{0D33DDAE-524F-4A4E-B5B8-621754FE3ADE}",
+            "{174C6E6D-0C3D-42ff-BCB3-0853CB371F5C}",
+            "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
+            "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
+            "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
+            "{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}",
+            "{AB8B8299-F1CC-4359-89B5-2172E0CF4A5A}",
+            "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
+            "{AGM_62_I}",
+            "{AGM_84D}",
+            "{AGM_84E}",
+            "{B06DD79A-F21E-4EB9-BD9D-AB3844618C93}",
+            "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
+            "{BDU_45B}",
+            "{BDU_45}",
+            "{C40A1E3A-DD05-40D9-85A4-217729E37FAE}",
             "{CAE48299-A294-4bad-8EE6-89EFC5DCDF00}",
             "{DB769D48-67D7-42ED-A2BE-108D566C8B1E}",
             "{F14-ALQ167-POD}",
@@ -3988,13 +3991,14 @@
         {
           "index": 3,
           "definition_available": true,
-          "allowed_store_count": 16,
+          "allowed_store_count": 17,
           "allowed_store_clsids": [
             "{00F5DAC4-0466-4122-998F-B1A298E34113}",
             "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
             "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
             "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
             "{AGM_45A}",
+            "{AGM_45B}",
             "{AN_M65}",
             "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
             "{BDU-50HD}",
@@ -4011,13 +4015,14 @@
         {
           "index": 5,
           "definition_available": true,
-          "allowed_store_count": 16,
+          "allowed_store_count": 17,
           "allowed_store_clsids": [
             "{00F5DAC4-0466-4122-998F-B1A298E34113}",
             "{7A44FF09-527C-4B7E-B42B-3F111CFE50FB}",
             "{90321C8E-7ED1-47D4-A160-E074D5ABD902}",
             "{ADD3FAE1-EBF6-4EF9-8EFC-B36B5DDF1E6B}",
             "{AGM_45A}",
+            "{AGM_45B}",
             "{AN_M65}",
             "{BCE4E030-38E9-423E-98ED-24BE3DA87C32}",
             "{BDU-50HD}",
@@ -4436,7 +4441,7 @@
         {
           "index": 4,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -4462,6 +4467,7 @@
             "{BRU-32 MK-83}",
             "{BRU-32 MK-84}",
             "{BRU3242_ADM141}",
+            "{F14-CATM7F3}",
             "{F14-ECA}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
@@ -4562,7 +4568,7 @@
         {
           "index": 7,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -4589,6 +4595,7 @@
             "{BRU3242_ADM141}",
             "{BRU3242_LAU10}",
             "{F14-ALQ167}",
+            "{F14-CATM7F3}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
             "{MAK79_BDU45B 4}",
@@ -4786,7 +4793,7 @@
         {
           "index": 4,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -4812,6 +4819,7 @@
             "{BRU-32 MK-83}",
             "{BRU-32 MK-84}",
             "{BRU3242_ADM141}",
+            "{F14-CATM7F3}",
             "{F14-ECA}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
@@ -4912,7 +4920,7 @@
         {
           "index": 7,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -4939,6 +4947,7 @@
             "{BRU3242_ADM141}",
             "{BRU3242_LAU10}",
             "{F14-ALQ167}",
+            "{F14-CATM7F3}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
             "{MAK79_BDU45B 4}",
@@ -5398,7 +5407,7 @@
         {
           "index": 4,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -5424,6 +5433,7 @@
             "{BRU-32 MK-83}",
             "{BRU-32 MK-84}",
             "{BRU3242_ADM141}",
+            "{F14-CATM7F3}",
             "{F14-ECA}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
@@ -5524,7 +5534,7 @@
         {
           "index": 7,
           "definition_available": true,
-          "allowed_store_count": 36,
+          "allowed_store_count": 37,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -5551,6 +5561,7 @@
             "{BRU3242_ADM141}",
             "{BRU3242_LAU10}",
             "{F14-ALQ167}",
+            "{F14-CATM7F3}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
             "{MAK79_BDU45B 4}",
@@ -5748,7 +5759,7 @@
         {
           "index": 4,
           "definition_available": true,
-          "allowed_store_count": 40,
+          "allowed_store_count": 41,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -5778,6 +5789,7 @@
             "{BRU-32 MK-83}",
             "{BRU-32 MK-84}",
             "{BRU3242_ADM141}",
+            "{F14-CATM7F3}",
             "{F14-ECA}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
@@ -5885,7 +5897,7 @@
         {
           "index": 7,
           "definition_available": true,
-          "allowed_store_count": 39,
+          "allowed_store_count": 40,
           "allowed_store_clsids": [
             "{AIM_54A_Mk47}",
             "{AIM_54A_Mk60}",
@@ -5915,6 +5927,7 @@
             "{BRU3242_ADM141}",
             "{BRU3242_LAU10}",
             "{F14-ALQ167}",
+            "{F14-CATM7F3}",
             "{MAK79_BDU33 4}",
             "{MAK79_BDU45 4}",
             "{MAK79_BDU45B 4}",
@@ -8704,7 +8717,7 @@
         {
           "index": 1,
           "definition_available": true,
-          "allowed_store_count": 21,
+          "allowed_store_count": 22,
           "allowed_store_clsids": [
             "{34759BBC-AF1E-4AEE-A581-498FF7A6EBCE}",
             "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
@@ -8725,6 +8738,7 @@
             "{LAU3_FFAR_MK5HEAT}",
             "{LAU3_FFAR_WP156}",
             "{LAU_34_AGM_45A}",
+            "{LAU_34_AGM_45B}",
             "{Mk_84AIR_GP}",
             "{SUU_23_POD_Wing}"
           ]
@@ -8756,7 +8770,7 @@
         {
           "index": 3,
           "definition_available": true,
-          "allowed_store_count": 26,
+          "allowed_store_count": 27,
           "allowed_store_clsids": [
             "{34759BBC-AF1E-4AEE-A581-498FF7A6EBCE}",
             "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
@@ -8783,6 +8797,7 @@
             "{LAU68_FFAR_MK5HEAT}",
             "{LAU68_FFAR_WP156}",
             "{LAU_34_AGM_45A}",
+            "{LAU_34_AGM_45B}",
             "{Mk_84AIR_GP}"
           ]
         },
@@ -8896,7 +8911,7 @@
         {
           "index": 11,
           "definition_available": true,
-          "allowed_store_count": 26,
+          "allowed_store_count": 27,
           "allowed_store_clsids": [
             "{34759BBC-AF1E-4AEE-A581-498FF7A6EBCE}",
             "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
@@ -8923,6 +8938,7 @@
             "{LAU68_FFAR_MK5HEAT}",
             "{LAU68_FFAR_WP156}",
             "{LAU_34_AGM_45A}",
+            "{LAU_34_AGM_45B}",
             "{Mk_84AIR_GP}"
           ]
         },
@@ -8953,7 +8969,7 @@
         {
           "index": 13,
           "definition_available": true,
-          "allowed_store_count": 21,
+          "allowed_store_count": 22,
           "allowed_store_clsids": [
             "{34759BBC-AF1E-4AEE-A581-498FF7A6EBCE}",
             "{51F9AAE5-964F-4D21-83FB-502E3BFE5F8A}",
@@ -8974,6 +8990,7 @@
             "{LAU3_FFAR_MK5HEAT}",
             "{LAU3_FFAR_WP156}",
             "{LAU_34_AGM_45A}",
+            "{LAU_34_AGM_45B}",
             "{Mk_84AIR_GP}",
             "{SUU_23_POD_Wing}"
           ]
@@ -13450,7 +13467,7 @@
         {
           "index": 2,
           "definition_available": true,
-          "allowed_store_count": 18,
+          "allowed_store_count": 19,
           "allowed_store_clsids": [
             "LAU3_HE151",
             "LAU3_WP156",
@@ -13463,6 +13480,7 @@
             "{LR25_ARF8M3_API}",
             "{LR25_ARF8M3_HEI}",
             "{LR25_ARF8M3_TPSM}",
+            "{MB339_AIM-9B}",
             "{MB339_AIM-9J}",
             "{MB339_AIM-9L}",
             "{MB339_AIM-9P}",
@@ -13566,7 +13584,7 @@
         {
           "index": 9,
           "definition_available": true,
-          "allowed_store_count": 18,
+          "allowed_store_count": 19,
           "allowed_store_clsids": [
             "LAU3_HE151",
             "LAU3_WP156",
@@ -13579,6 +13597,7 @@
             "{LR25_ARF8M3_API}",
             "{LR25_ARF8M3_HEI}",
             "{LR25_ARF8M3_TPSM}",
+            "{MB339_AIM-9B}",
             "{MB339_AIM-9J}",
             "{MB339_AIM-9L}",
             "{MB339_AIM-9P}",
@@ -29624,6 +29643,12 @@
       "source_symbol": "AGM_45B_Shrike_ARM"
     },
     {
+      "clsid": "{LAU_34_AGM_45B}",
+      "name": "AGM-45B Shrike ARM (LAU-34)",
+      "weight_kg": 224,
+      "source_symbol": "AGM_45B_Shrike_ARM__LAU_34_"
+    },
+    {
       "clsid": "{AGM_62_I}",
       "name": "AGM-62 Walleye I - Guided Weapon Mk 1 (TV Guided)",
       "weight_kg": 510,
@@ -30418,7 +30443,7 @@
     {
       "clsid": "{ROCKETS_S24B_BDZ-UMK2-B}",
       "name": "APU-68 - S-24B - 240mm UnGd Rkt, 235kg, HE/Frag, (Low Smk)",
-      "weight_kg": 350,
+      "weight_kg": 355,
       "source_symbol": "APU_68___S_24B___240mm_UnGd_Rkt__235kg__HE_Frag___Low_Smk__"
     },
     {
@@ -30628,7 +30653,7 @@
     {
       "clsid": "{ROCKETS_S8-KOM_BDZ-UMK2-B}",
       "name": "B-8M1 - 20 x UnGd Rkts, 80 mm S-8KOM HEAT/Frag",
-      "weight_kg": 430,
+      "weight_kg": 435,
       "source_symbol": "B_8M1___20_x_UnGd_Rkts__80_mm_S_8KOM_HEAT_Frag_"
     },
     {
@@ -30640,7 +30665,7 @@
     {
       "clsid": "{ROCKETS_S8-OFP2_BDZ-UMK2-B}",
       "name": "B-8M1 - 20 x UnGd Rkts, 80 mm S-8OFP2 MPP",
-      "weight_kg": 430,
+      "weight_kg": 435,
       "source_symbol": "B_8M1___20_x_UnGd_Rkts__80_mm_S_8OFP2_MPP"
     },
     {
@@ -30658,7 +30683,7 @@
     {
       "clsid": "{ROCKETS_S8-TSM_BDZ-UMK2-B}",
       "name": "B-8M1 - 20 x UnGd Rkts, 80 mm S-8TsM SM Orange",
-      "weight_kg": 430,
+      "weight_kg": 435,
       "source_symbol": "B_8M1___20_x_UnGd_Rkts__80_mm_S_8TsM_SM_Orange_"
     },
     {
@@ -30916,7 +30941,7 @@
     {
       "clsid": "{AB_BETAB-500_BDZ-UMK2-B}",
       "name": "BetAB-500 - 500 kg Concrete Piercing Bomb LD",
-      "weight_kg": 531,
+      "weight_kg": 536,
       "source_symbol": "BetAB_500___500_kg_Concrete_Piercing_Bomb_LD_"
     },
     {
@@ -30934,7 +30959,7 @@
     {
       "clsid": "{AB_BETAB-500SHP_BDZ-UMK2-B}",
       "name": "BetAB-500ShP - 500 kg Concrete Piercing Bomb HD w booster",
-      "weight_kg": 435,
+      "weight_kg": 440,
       "source_symbol": "BetAB_500ShP___500_kg_Concrete_Piercing_Bomb_HD_w_booster_"
     },
     {
@@ -31796,6 +31821,12 @@
       "source_symbol": "Cargo_Bay_M4"
     },
     {
+      "clsid": "{F14-CATM7F3}",
+      "name": "CATM-7F-3",
+      "weight_kg": 231,
+      "source_symbol": "CATM_7F_3"
+    },
+    {
       "clsid": "MK_82*28",
       "name": "CBM - 28 x Mk-82 - 500lb GP Bomb LD",
       "weight_kg": 7819.4,
@@ -32138,6 +32169,12 @@
       "source_symbol": "Dipole_Antanna__aesthetic_"
     },
     {
+      "clsid": "LAU-105",
+      "name": "DRA - 2 x LAU-105",
+      "weight_kg": 74,
+      "source_symbol": "LAU_105"
+    },
+    {
       "clsid": "{DWS39_MJ1}",
       "name": "DWS39 MJ1",
       "weight_kg": 605,
@@ -32248,13 +32285,13 @@
     {
       "clsid": "{MIG-29A_EMPTY_APU-470}",
       "name": "Empty Pylon APU-470",
-      "weight_kg": 70,
+      "weight_kg": 75,
       "source_symbol": "Empty_Pylon_APU_470"
     },
     {
       "clsid": "{MIG-29A_EMPTY_APU-73}",
       "name": "Empty Pylon APU-73",
-      "weight_kg": 51,
+      "weight_kg": 61,
       "source_symbol": "Empty_Pylon_APU_73"
     },
     {
@@ -32338,7 +32375,7 @@
     {
       "clsid": "{AB_FAB-250-M62_BDZ-UMK2-B}",
       "name": "FAB-250M-62 - 250 kg GP Bomb LD",
-      "weight_kg": 282,
+      "weight_kg": 287,
       "source_symbol": "FAB_250M_62___250_kg_GP_Bomb_LD_"
     },
     {
@@ -32386,7 +32423,7 @@
     {
       "clsid": "{AB_FAB-500_BDZ-UMK2-B}",
       "name": "FAB-500M-62 - 500 kg GP Bomb LD",
-      "weight_kg": 575,
+      "weight_kg": 559,
       "source_symbol": "FAB_500M_62___500_kg_GP_Bomb_LD_"
     },
     {
@@ -32440,7 +32477,7 @@
     {
       "clsid": "{PTB_1500_MIG29A}",
       "name": "Fuel tank 1400L",
-      "weight_kg": 1262.5,
+      "weight_kg": 1278.5,
       "source_symbol": "Fuel_tank_1400L_"
     },
     {
@@ -33748,7 +33785,7 @@
     {
       "clsid": "{AB_KMGU2-AO_BDZ-UMK2-B}",
       "name": "KMGU-2 - 96 x AO-2.5RT Dispenser (CBU) HE/Frag",
-      "weight_kg": 833,
+      "weight_kg": 838,
       "source_symbol": "KMGU_2___96_x_AO_2_5RT_Dispenser__CBU__HE_Frag_"
     },
     {
@@ -33760,7 +33797,7 @@
     {
       "clsid": "{AB_KMGU2-PTAB_BDZ-UMK2-B}",
       "name": "KMGU-2 - 96 x PTAB-2.5KO Dispenser (CBU) HEAT/AP",
-      "weight_kg": 730.6,
+      "weight_kg": 735.6,
       "source_symbol": "KMGU_2___96_x_PTAB_2_5KO_Dispenser__CBU__HEAT_AP_"
     },
     {
@@ -33860,93 +33897,87 @@
       "source_symbol": "LAU_10___4_ZUNI_MK_71"
     },
     {
-      "clsid": "LAU-105",
-      "name": "LAU-105",
-      "weight_kg": 18,
-      "source_symbol": "LAU_105"
-    },
-    {
       "clsid": "LAU-105_1*AIM-9L_L",
       "name": "LAU-105 - 1 x AIM-9L Sidewinder IR AAM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_AIM_9L_L"
     },
     {
       "clsid": "LAU-105_1*AIM-9L_R",
       "name": "LAU-105 - 1 x AIM-9L Sidewinder IR AAM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_AIM_9L_R"
     },
     {
       "clsid": "LAU-105_1*AIM-9M_L",
       "name": "LAU-105 - 1 x AIM-9M Sidewinder IR AAM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_AIM_9M_L"
     },
     {
       "clsid": "LAU-105_1*AIM-9M_R",
       "name": "LAU-105 - 1 x AIM-9M Sidewinder IR AAM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_AIM_9M_R"
     },
     {
       "clsid": "LAU-105_AIS_ASQ_T50_L",
       "name": "LAU-105 - 1 x AN/ASQ-T50 TCTS Pod - ACMI Pod",
-      "weight_kg": 268.6,
+      "weight_kg": 136.6,
       "source_symbol": "LAU_105_AIS_ASQ_T50_L"
     },
     {
       "clsid": "LAU-105_AIS_ASQ_T50_R",
       "name": "LAU-105 - 1 x AN/ASQ-T50 TCTS Pod - ACMI Pod",
-      "weight_kg": 268.6,
+      "weight_kg": 136.6,
       "source_symbol": "LAU_105_AIS_ASQ_T50_R"
     },
     {
       "clsid": "LAU-105_1*CATM-9M_L",
       "name": "LAU-105 - 1 x Captive AIM-9M for ACM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_CATM_9M_L"
     },
     {
       "clsid": "LAU-105_1*CATM-9M_R",
       "name": "LAU-105 - 1 x Captive AIM-9M for ACM",
-      "weight_kg": 291.73,
+      "weight_kg": 159.73,
       "source_symbol": "LAU_105_1_CATM_9M_R"
     },
     {
       "clsid": "LAU-105_2*AIM-9L",
       "name": "LAU-105 - 2 x AIM-9L Sidewinder IR AAM",
-      "weight_kg": 377.46,
+      "weight_kg": 245.46,
       "source_symbol": "LAU_105_2_AIM_9L"
     },
     {
       "clsid": "{DB434044-F5D0-4F1F-9BA9-B73027E18DD3}",
       "name": "LAU-105 - 2 x AIM-9M Sidewinder IR AAM",
-      "weight_kg": 377.46,
+      "weight_kg": 245.46,
       "source_symbol": "LAU_105___2_x_AIM_9M_Sidewinder_IR_AAM"
     },
     {
       "clsid": "{3C0745ED-8B0B-42eb-B907-5BD5C1717447}",
       "name": "LAU-105 - 2 x AIM-9P Sidewinder IR AAM",
-      "weight_kg": 355.68,
+      "weight_kg": 223.68,
       "source_symbol": "LAU_105___2_x_AIM_9P_Sidewinder_IR_AAM"
     },
     {
       "clsid": "LAU-105_2*AIM-9P3",
       "name": "LAU-105 - 2 x AIM-9P3 Sidewinder IR AAM",
-      "weight_kg": 367.4,
+      "weight_kg": 235.4,
       "source_symbol": "LAU_105_2_AIM_9P3"
     },
     {
       "clsid": "LAU-105_2*AIM-9P5",
       "name": "LAU-105 - 2 x AIM-9P5 Sidewinder IR AAM",
-      "weight_kg": 367.4,
+      "weight_kg": 235.4,
       "source_symbol": "LAU_105_2_AIM_9P5"
     },
     {
       "clsid": "LAU-105_2*CATM-9M",
       "name": "LAU-105 - 2 x Captive AIM-9M for ACM",
-      "weight_kg": 377.46,
+      "weight_kg": 245.46,
       "source_symbol": "LAU_105_2_CATM_9M"
     },
     {
@@ -34710,6 +34741,12 @@
       "name": "LAU-7 Captive AIM-9M for ACM",
       "weight_kg": 85.73,
       "source_symbol": "LAU_7_Captive_AIM_9M_for_ACM"
+    },
+    {
+      "clsid": "{MB339_AIM-9B}",
+      "name": "LAU-7 with AIM-9B",
+      "weight_kg": 114.89,
+      "source_symbol": "LAU_7_with_AIM_9B"
     },
     {
       "clsid": "{HB_A6E_LAU7_AIM9B}",
@@ -35896,25 +35933,25 @@
     {
       "clsid": "{AB_2xBETAB-500_MBD3-U2T}",
       "name": "MBD3-U2T-1 with 2 x BetAB-500 - 500 kg Concrete Piercing Bomb LD",
-      "weight_kg": 1007,
+      "weight_kg": 1092,
       "source_symbol": "MBD3_U2T_1_with_2_x_BetAB_500___500_kg_Concrete_Piercing_Bomb_LD"
     },
     {
       "clsid": "{AB_2xFAB-250-M62_MBD3-U2T}",
       "name": "MBD3-U2T-1 with 2 x FAB-250M-62 - 250 kg GP Bomb LD",
-      "weight_kg": 509,
+      "weight_kg": 594,
       "source_symbol": "MBD3_U2T_1_with_2_x_FAB_250M_62___250_kg_GP_Bomb_LD"
     },
     {
       "clsid": "{AB_2xFAB-500_MBD3-U2T}",
       "name": "MBD3-U2T-1 with 2 x FAB-500M-62 - 500 kg GP Bomb LD",
-      "weight_kg": 1095,
+      "weight_kg": 1138,
       "source_symbol": "MBD3_U2T_1_with_2_x_FAB_500M_62___500_kg_GP_Bomb_LD"
     },
     {
       "clsid": "{AB_2xFAB-250_MBD3-U2T}",
       "name": "MBD3-U2T-1 with 2 x OFAB-250-270 - 250 kg GP Bomb LD",
-      "weight_kg": 587,
+      "weight_kg": 672,
       "source_symbol": "MBD3_U2T_1_with_2_x_OFAB_250_270___250_kg_GP_Bomb_LD"
     },
     {
@@ -36090,6 +36127,18 @@
       "name": "Mercury LLTV Pod",
       "weight_kg": 230,
       "source_symbol": "Mercury_LLTV_Pod"
+    },
+    {
+      "clsid": "{CH47_AFT_MG42_59}",
+      "name": "MG 42/59",
+      "weight_kg": 150.4,
+      "source_symbol": "MG_42_59_"
+    },
+    {
+      "clsid": "{CH47_STBD_MG42_59}",
+      "name": "MG 42/59",
+      "weight_kg": 150.4,
+      "source_symbol": "MG_42_59"
     },
     {
       "clsid": "{0DA03783-61E4-40B2-8FAE-6AEE0A5C5AAE}",
@@ -36598,7 +36647,7 @@
     {
       "clsid": "{AB_FAB-250_BDZ-UMK2-B}",
       "name": "OFAB-250-270 - 250 kg GP Bomb LD",
-      "weight_kg": 321,
+      "weight_kg": 326,
       "source_symbol": "OFAB_250_270___250_kg_GP_Bomb_LD_"
     },
     {
@@ -36730,7 +36779,7 @@
     {
       "clsid": "{MISSILE_R-27ER_APU-470}",
       "name": "R-27ER (AA-10 Alamo C) - Semi-Act Extended Range",
-      "weight_kg": 421,
+      "weight_kg": 426,
       "source_symbol": "R_27ER__AA_10_Alamo_C____Semi_Act_Extended_Range_"
     },
     {
@@ -36742,7 +36791,7 @@
     {
       "clsid": "{MISSILE_R-27ET_APU-470}",
       "name": "R-27ET (AA-10 Alamo D) - IR Extended Range",
-      "weight_kg": 413,
+      "weight_kg": 418,
       "source_symbol": "R_27ET__AA_10_Alamo_D____IR_Extended_Range_"
     },
     {
@@ -36754,7 +36803,7 @@
     {
       "clsid": "{MISSILE_R-27R_APU-470}",
       "name": "R-27R (AA-10 Alamo A) - Semi-Act Rdr",
-      "weight_kg": 323,
+      "weight_kg": 328,
       "source_symbol": "R_27R__AA_10_Alamo_A____Semi_Act_Rdr_"
     },
     {
@@ -36766,7 +36815,7 @@
     {
       "clsid": "{MISSILE_R-27T_APU-470}",
       "name": "R-27T (AA-10 Alamo B) - Infra Red",
-      "weight_kg": 324,
+      "weight_kg": 329,
       "source_symbol": "R_27T__AA_10_Alamo_B____Infra_Red_"
     },
     {
@@ -36808,7 +36857,7 @@
     {
       "clsid": "{MISSILE_R-60_APU-60}",
       "name": "R-60 (AA-8 Aphid) - IR AAM",
-      "weight_kg": 75,
+      "weight_kg": 85,
       "source_symbol": "R_60__AA_8_Aphid____IR_AAM_"
     },
     {
@@ -36826,7 +36875,7 @@
     {
       "clsid": "{MISSILE_R-60M_APU-60}",
       "name": "R-60M (AA-8 Aphid-B) - IR AAM",
-      "weight_kg": 75.5,
+      "weight_kg": 85.5,
       "source_symbol": "R_60M__AA_8_Aphid_B____IR_AAM_"
     },
     {
@@ -36844,7 +36893,7 @@
     {
       "clsid": "{MISSILE_R-73_APU-73}",
       "name": "R-73 (AA-11 Archer) - Infra Red",
-      "weight_kg": 161,
+      "weight_kg": 171,
       "source_symbol": "R_73__AA_11_Archer____Infra_Red__"
     },
     {
@@ -36964,19 +37013,19 @@
     {
       "clsid": "{AB_RBK-250_BDZ-UMK2-B}",
       "name": "RBK-250 - 42 x PTAB-2.5M, 250kg CBU Medium HEAT/AP",
-      "weight_kg": 299.6,
+      "weight_kg": 308,
       "source_symbol": "RBK_250___42_x_PTAB_2_5M__250kg_CBU_Medium_HEAT_AP_"
     },
     {
       "clsid": "{AB_RBK-250-275_BDZ-UMK2-B}",
       "name": "RBK-250-275 - 150 x AO-1SCh, 250kg CBU HE/Frag",
-      "weight_kg": 299.6,
+      "weight_kg": 333,
       "source_symbol": "RBK_250_275___150_x_AO_1SCh__250kg_CBU_HE_Frag_"
     },
     {
       "clsid": "{RBK_250_275_AO_1SCH}",
       "name": "RBK-250-275 - 150 x AO-1SCh, 250kg CBU HE/Frag",
-      "weight_kg": 244.6,
+      "weight_kg": 273,
       "source_symbol": "RBK_250_275___150_x_AO_1SCh__250kg_CBU_HE_Frag"
     },
     {
@@ -36988,13 +37037,13 @@
     {
       "clsid": "{AB_RBK-500-PTAB-1M_BDZ-UMK2-B}",
       "name": "RBK-500 - 268 x PTAB-1M, 500kg CBU Light HEAT/AP",
-      "weight_kg": 482,
+      "weight_kg": 487,
       "source_symbol": "RBK_500___268_x_PTAB_1M__500kg_CBU_Light_HEAT_AP_"
     },
     {
       "clsid": "{AB_RBK-500-255-PTAB-10-5_BDZ-UMK2-B}",
       "name": "RBK-500-255 - 30 x PTAB-10-5, 500kg CBU Heavy HEAT/AP",
-      "weight_kg": 308,
+      "weight_kg": 313,
       "source_symbol": "RBK_500_255___30_x_PTAB_10_5__500kg_CBU_Heavy_HEAT_AP_"
     },
     {
@@ -37426,7 +37475,7 @@
     {
       "clsid": "{SmokeGenerator_R73-Blue_APU-73}",
       "name": "Smoke Generator - blue",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___blue__"
     },
     {
@@ -37450,7 +37499,7 @@
     {
       "clsid": "{SmokeGenerator_R73-Green_APU-73}",
       "name": "Smoke Generator - green",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___green__"
     },
     {
@@ -37474,7 +37523,7 @@
     {
       "clsid": "{SmokeGenerator_R73-Orange_APU-73}",
       "name": "Smoke Generator - orange",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___orange__"
     },
     {
@@ -37498,7 +37547,7 @@
     {
       "clsid": "{SmokeGenerator_R73-Red_APU-73}",
       "name": "Smoke Generator - red",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___red__"
     },
     {
@@ -37522,7 +37571,7 @@
     {
       "clsid": "{SmokeGenerator_R73-White_APU-73}",
       "name": "Smoke Generator - white",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___white__"
     },
     {
@@ -37546,7 +37595,7 @@
     {
       "clsid": "{SmokeGenerator_R73-Yellow_APU-73}",
       "name": "Smoke Generator - yellow",
-      "weight_kg": 271,
+      "weight_kg": 281,
       "source_symbol": "Smoke_Generator___yellow__"
     },
     {

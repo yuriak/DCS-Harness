@@ -14,7 +14,7 @@ from typing import Any, Iterator
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = REPOSITORY_ROOT / "tools" / "src" / "py"
-GENERATED_ROOT = REPOSITORY_ROOT / "runtime" / "generated" / "grpc"
+GENERATED_ROOT = REPOSITORY_ROOT / "runtime" / "v2" / "generated" / "grpc"
 sys.path.insert(0, str(SOURCE_ROOT))
 sys.path.insert(0, str(GENERATED_ROOT))
 
@@ -164,13 +164,13 @@ def simulation_fps_event(time_value: float = 1.5) -> Any:
 def ready_context(root: Path, channel: FakeMissionChannel) -> Context:
     context = Context(
         repository_root=root,
-        environment_path=root / "config" / "environment.yaml",
+        environment_path=root / "runtime" / "v2" / "environment.yaml",
         environment={
             "setup": {"status": "READY"},
             "grpc": {"client_host": "127.0.0.1", "port": 50051},
         },
-        runtime_root=root / "runtime",
-        generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+        runtime_root=root / "runtime" / "v2",
+        generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
     )
     context._grpc_channel = channel
     context.ensure_generated_import_path()
@@ -284,8 +284,8 @@ class EventStoreCatalogTests(unittest.TestCase):
     def test_session_ledgers_are_isolated_reused_and_legacy_is_untouched(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            runtime_root = root / "runtime"
-            runtime_root.mkdir()
+            runtime_root = root / "runtime" / "v2"
+            runtime_root.mkdir(parents=True)
             legacy = runtime_root / "events.sqlite"
             legacy.write_bytes(b"legacy-ledger")
             catalog = EventStoreCatalog(runtime_root / "events", root)
@@ -307,7 +307,7 @@ class EventStoreCatalogTests(unittest.TestCase):
             self.assertEqual(second.count(), 0)
             self.assertRegex(first.path.name, r"^\d{8}-\d{6}_100\.sqlite$")
             self.assertEqual(
-                catalog.display_path(first), f"runtime/events/{first.path.name}"
+                catalog.display_path(first), f"runtime/v2/events/{first.path.name}"
             )
             self.assertEqual(legacy.read_bytes(), b"legacy-ledger")
             self.assertEqual(len(list((runtime_root / "events").glob("*.sqlite"))), 2)
@@ -334,8 +334,8 @@ class EventCollectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             context = ready_context(root, channel)
-            stores = EventStoreCatalog(root / "runtime" / "events", root)
-            logger = LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl")
+            stores = EventStoreCatalog(root / "runtime" / "v2" / "events", root)
+            logger = LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl")
             collector = EventCollector(
                 context, stores, logger, initial_backoff=0.01, max_backoff=0.02
             )
@@ -359,7 +359,7 @@ class EventCollectorTests(unittest.TestCase):
             self.assertEqual(status["stored_events"], 1)
             self.assertRegex(
                 status["store_path"],
-                r"^runtime/events/\d{8}-\d{6}_202\.sqlite$",
+                r"^runtime/v2/events/\d{8}-\d{6}_202\.sqlite$",
             )
             self.assertEqual(
                 [item["event_type"] for item in collector.current_store().query()],
@@ -390,7 +390,7 @@ class EventCollectorTests(unittest.TestCase):
         channel = FakeMissionChannel([1], [stream])
 
         class FailingStore:
-            path = Path("runtime/events/failing.sqlite")
+            path = Path("runtime/v2/events/failing.sqlite")
 
             @contextmanager
             def writer(self) -> Iterator[Any]:
@@ -413,7 +413,7 @@ class EventCollectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             context = ready_context(root, channel)
-            logger = LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl")
+            logger = LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl")
             collector = EventCollector(context, FailingCatalog(), logger)
             from dcs_harness_runtime.background import BackgroundTaskManager
 
@@ -475,7 +475,7 @@ class EventsPluginIntegrationTests(unittest.TestCase):
                 "setup": {"status": "READY"},
                 "grpc": {"client_host": "127.0.0.1", "port": 50051},
             }
-            runtime.context.generated_root = REPOSITORY_ROOT / "runtime" / "generated"
+            runtime.context.generated_root = REPOSITORY_ROOT / "runtime" / "v2" / "generated"
             runtime.context._grpc_channel = channel
             runtime.autostart(("events",))
             deadline = time.monotonic() + 3
@@ -534,7 +534,7 @@ class EventsPluginIntegrationTests(unittest.TestCase):
                     "grpc": {"client_host": "127.0.0.1", "port": 50051},
                 }
                 runtime.context.generated_root = (
-                    REPOSITORY_ROOT / "runtime" / "generated"
+                    REPOSITORY_ROOT / "runtime" / "v2" / "generated"
                 )
                 runtime.context._grpc_channel = channel
                 runtime.autostart(("events",))
@@ -571,7 +571,7 @@ class EventsPluginIntegrationTests(unittest.TestCase):
                 ["score", "mission_start"],
             )
             self.assertEqual(
-                len(list((root / "runtime" / "events").glob("*.sqlite"))), 1
+                len(list((root / "runtime" / "v2" / "events").glob("*.sqlite"))), 1
             )
 
             second_runtime.close()

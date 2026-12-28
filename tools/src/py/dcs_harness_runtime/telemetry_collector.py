@@ -130,7 +130,6 @@ class TelemetryCollector:
                 now = time.monotonic()
                 if now < next_due and stop_event.wait(next_due - now):
                     break
-                started = time.monotonic()
                 try:
                     captured = self.source.capture(snapshot_id=1)
                     if self.config.persistence:

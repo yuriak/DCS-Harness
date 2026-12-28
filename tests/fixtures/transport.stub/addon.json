@@ -1,0 +1,7 @@
+{
+  "schema": 1, "id": "transport.stub", "core_api": ">=2,<3", "version": "1.0.0",
+  "title": "Delivery fault fixture (test only)",
+  "provides": ["agent.test"], "requires": ["agent.notify"],
+  "entrypoints": [{"kind":"bridge","file":"bridge.py","api":1}],
+  "files": ["bridge.py"], "effects": []
+}

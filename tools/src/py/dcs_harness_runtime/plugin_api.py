@@ -63,7 +63,7 @@ class PluginResolver:
     def __init__(self, repository_root: Path) -> None:
         self.repository_root = repository_root.resolve()
         self.builtin_dir = self.repository_root / "tools" / "src" / "py" / "plugins"
-        self.runtime_dir = self.repository_root / "runtime" / "plugins" / "py"
+        self.runtime_dir = self.repository_root / "runtime" / "v2" / "plugins" / "py"
 
     @staticmethod
     def validate_name(name: str) -> None:

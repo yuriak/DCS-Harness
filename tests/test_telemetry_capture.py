@@ -216,7 +216,7 @@ class TelemetrySourceBoundaryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.context = Context(
             repository_root=REPOSITORY_ROOT,
-            environment_path=REPOSITORY_ROOT / "config" / "environment.yaml",
+            environment_path=REPOSITORY_ROOT / "runtime" / "v2" / "environment.yaml",
             environment={
                 "setup": {"status": "READY"},
                 "grpc": {
@@ -225,8 +225,8 @@ class TelemetrySourceBoundaryTests(unittest.TestCase):
                     "eval_enabled": True,
                 },
             },
-            runtime_root=REPOSITORY_ROOT / "runtime",
-            generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+            runtime_root=REPOSITORY_ROOT / "runtime" / "v2",
+            generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
         )
         self.channel = FakeChannel()
         self.context._grpc_channel = self.channel

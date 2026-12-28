@@ -29,9 +29,7 @@ class RepositoryDiscoveryTests(unittest.TestCase):
 class StatusTests(unittest.TestCase):
     def test_ready(self) -> None:
         checks = [
-            setup_module.CheckResult(
-                "example", setup_module.CheckStatus.OK, "ready"
-            )
+            setup_module.CheckResult("example", setup_module.CheckStatus.OK, "ready")
         ]
         self.assertEqual(setup_module.overall_status(checks), "READY")
 
@@ -41,18 +39,14 @@ class StatusTests(unittest.TestCase):
                 "example", setup_module.CheckStatus.WARNING, "warning"
             )
         ]
-        self.assertEqual(
-            setup_module.overall_status(checks), "READY WITH WARNINGS"
-        )
+        self.assertEqual(setup_module.overall_status(checks), "READY WITH WARNINGS")
 
     def test_error_takes_precedence(self) -> None:
         checks = [
             setup_module.CheckResult(
                 "warning", setup_module.CheckStatus.WARNING, "warning"
             ),
-            setup_module.CheckResult(
-                "error", setup_module.CheckStatus.ERROR, "error"
-            ),
+            setup_module.CheckResult("error", setup_module.CheckStatus.ERROR, "error"),
         ]
         self.assertEqual(setup_module.overall_status(checks), "NOT READY")
 
@@ -90,11 +84,38 @@ class PathValidationTests(unittest.TestCase):
 
 
 class SubmoduleTests(unittest.TestCase):
+    def test_offline_has_no_source_dependencies_and_author_uses_metadata(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "tools").mkdir()
+            (root / "tools/upstream.json").write_text("{}")
+            (root / "pyproject.toml").write_text("[project]")
+            self.assertEqual(
+                setup_module.check_submodules(
+                    root, setup_module.PROFILE_MODULES["offline"]
+                ),
+                [],
+            )
+            baseline = setup_module.dependency_fingerprint(root)
+            pkg = root / "third_party/pydcs"
+            pkg.mkdir(parents=True)
+            meta = pkg / "pyproject.toml"
+            meta.write_text("[project]")
+            original = setup_module.dependency_fingerprint(root, "author")
+            meta.write_text("[project]\nversion='2'")
+            self.assertNotEqual(
+                original, setup_module.dependency_fingerprint(root, "author")
+            )
+            self.assertEqual(baseline, setup_module.dependency_fingerprint(root))
+            self.assertEqual(setup_module.PROFILE_MODULES["live"], ("dcs_grpc",))
+
     def test_missing_submodules_are_errors(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             results = setup_module.check_submodules(Path(temporary))
-        self.assertEqual(len(results), len(setup_module.REQUIRED_SUBMODULES))
-        self.assertTrue(all(item.status is setup_module.CheckStatus.ERROR for item in results))
+        self.assertEqual(len(results), len(setup_module.KNOWN_SUBMODULES))
+        self.assertTrue(
+            all(item.status is setup_module.CheckStatus.ERROR for item in results)
+        )
 
 
 class RuntimeTests(unittest.TestCase):
@@ -102,7 +123,7 @@ class RuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             repository_root = Path(temporary)
             results = setup_module.prepare_runtime(repository_root, dry_run=True)
-            self.assertFalse((repository_root / "runtime").exists())
+            self.assertFalse((repository_root / "runtime" / "v2").exists())
         self.assertTrue(
             all(item.status is setup_module.CheckStatus.NOT_TESTED for item in results)
         )
@@ -123,7 +144,7 @@ class RuntimeTests(unittest.TestCase):
             )
             for relative in expected:
                 self.assertTrue(
-                    (repository_root / "runtime" / relative).is_dir(),
+                    (repository_root / "runtime" / "v2" / relative).is_dir(),
                     relative,
                 )
         self.assertIs(result.status, setup_module.CheckStatus.OK)
@@ -197,8 +218,8 @@ class EnvironmentConfigTests(unittest.TestCase):
             environment_path = Path(temporary) / "environment.yaml"
             environment_path.write_text(
                 "setup:\n  status: READY\ngrpc:\n"
-                "  bind_host: \"0.0.0.0\"\n"
-                "  client_host: \"172.30.96.1\"\n"
+                '  bind_host: "0.0.0.0"\n'
+                '  client_host: "172.30.96.1"\n'
                 "  port: 50051\n",
                 encoding="utf-8",
             )
@@ -211,7 +232,7 @@ class EnvironmentConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             environment_path = Path(temporary) / "environment.yaml"
             environment_path.write_text(
-                "grpc:\n  host: \"172.30.96.1\"\n  port: 50051\n",
+                'grpc:\n  host: "172.30.96.1"\n  port: 50051\n',
                 encoding="utf-8",
             )
 

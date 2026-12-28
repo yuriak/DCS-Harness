@@ -122,7 +122,7 @@ class RuntimeRepository:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.builtin = root / "tools" / "src" / "py" / "plugins"
-        self.runtime = root / "runtime" / "plugins" / "py"
+        self.runtime = root / "runtime" / "v2" / "plugins" / "py"
         self.builtin.mkdir(parents=True)
         self.runtime.mkdir(parents=True)
         (root / ".gitmodules").touch()
@@ -172,9 +172,9 @@ class ResidentLifecycleTests(unittest.TestCase):
             )
             self.assertEqual(status["plugins"]["broken"]["report_status"], "error")
             self.assertEqual(
-                status["plugins"]["import_bad"]["report_status"], "error"
+                status["plugins"]["import_bad"]["report_status"], "not_loaded"
             )
-            self.assertEqual(status["plugins"]["json_bad"]["report_status"], "error")
+            self.assertEqual(status["plugins"]["json_bad"]["report_status"], "not_loaded")
             self.assertEqual(
                 status["plugins"]["resident"]["report_status"], "not_started"
             )
@@ -367,8 +367,8 @@ class ContextEndpointTests(unittest.TestCase):
     def test_context_requires_new_client_host_field(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            config = root / "config" / "environment.yaml"
-            config.parent.mkdir()
+            config = root / "runtime" / "v2" / "environment.yaml"
+            config.parent.mkdir(parents=True)
             config.write_text(
                 "setup:\n  status: READY\n"
                 "grpc:\n  host: \"192.0.2.1\"\n  port: 50051\n",
@@ -384,8 +384,8 @@ class ContextEndpointTests(unittest.TestCase):
     def test_context_uses_explicit_bind_and_client_hosts(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            config = root / "config" / "environment.yaml"
-            config.parent.mkdir()
+            config = root / "runtime" / "v2" / "environment.yaml"
+            config.parent.mkdir(parents=True)
             config.write_text(
                 "setup:\n  status: READY\n"
                 "grpc:\n  bind_host: \"0.0.0.0\"\n"

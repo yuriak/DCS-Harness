@@ -97,7 +97,7 @@ def config(*, persistence: bool = False, enabled: bool = True) -> TelemetryConfi
 def context(root: Path) -> Any:
     return SimpleNamespace(
         repository_root=root,
-        runtime_root=root / "runtime",
+        runtime_root=root / "runtime" / "v2",
     )
 
 
@@ -152,7 +152,7 @@ class TelemetryCollectorTests(unittest.TestCase):
     ) -> TelemetryCollector:
         collector = TelemetryCollector(
             context(root),
-            LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl"),
+            LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl"),
             config(persistence=persistence),
         )
         collector.source = source
@@ -206,7 +206,7 @@ class TelemetryCollectorTests(unittest.TestCase):
             stop_event.set()
             thread.join(3)
 
-            stores = sorted((root / "runtime" / "telemetry").glob("*.sqlite"))
+            stores = sorted((root / "runtime" / "v2" / "telemetry").glob("*.sqlite"))
             self.assertEqual(len(stores), 2)
             self.assertEqual(status["session_rotations"], 1)
             self.assertTrue(status["store_path"].endswith("_202.sqlite"))
@@ -236,7 +236,7 @@ class TelemetryCollectorTests(unittest.TestCase):
             stop_event.set()
             thread.join(3)
 
-            self.assertFalse((root / "runtime" / "telemetry").exists())
+            self.assertFalse((root / "runtime" / "v2" / "telemetry").exists())
             self.assertFalse(collector.status()["persistence_enabled"])
             self.assertIsNone(collector.status()["store_path"])
 
@@ -246,7 +246,7 @@ class TelemetryCollectorTests(unittest.TestCase):
                 raise sqlite3.OperationalError("disk unavailable")
 
         class FailingStore:
-            path = Path("runtime/telemetry/failing.sqlite")
+            path = Path("runtime/v2/telemetry/failing.sqlite")
 
             def resume_state(self) -> dict:
                 return {
@@ -271,7 +271,7 @@ class TelemetryCollectorTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            logger = LifecycleLogger(root / "runtime" / "logs" / "runtime.jsonl")
+            logger = LifecycleLogger(root / "runtime" / "v2" / "logs" / "runtime.jsonl")
             collector = self.make_collector(
                 root,
                 PlannedSource([snapshot("100", 1)]),
@@ -345,7 +345,7 @@ class TelemetryPluginIntegrationTests(unittest.TestCase):
             self.assertFalse(rejected.ok)
             self.assertEqual(rejected.error.code, ErrorCode.INVALID_ARGUMENT.value)
             self.assertEqual(runtime_status["state"], "running")
-            self.assertFalse((root / "runtime" / "telemetry").exists())
+            self.assertFalse((root / "runtime" / "v2" / "telemetry").exists())
 
     def test_telemetry_is_an_explicit_autostart_builtin(self) -> None:
         self.assertIn("telemetry", AUTOSTART_BUILTINS)

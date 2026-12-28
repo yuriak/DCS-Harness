@@ -21,7 +21,7 @@ The normal Agent interface does not accept a session selector or raw SQL.
 
 ## Session model
 
-Each numeric DCS-gRPC session has its own SQLite ledger under runtime/events/.
+Each numeric DCS-gRPC session has its own SQLite ledger under runtime/v2/events/.
 A session change selects or creates a different ledger. Mission reload, a new
 mission, or DCS restart normally changes the session, but use the observed
 session ID rather than assuming a boundary.
@@ -96,4 +96,4 @@ For exact current behavior, inspect:
 - tools/src/py/plugins/events.py
 - tools/src/py/dcs_harness_runtime/event_collector.py
 - tools/src/py/dcs_harness_runtime/event_store.py
-- runtime/generated/grpc/dcs_grpc/dcs/mission/v0/
+- runtime/v2/generated/grpc/dcs_grpc/dcs/mission/v0/

@@ -49,7 +49,7 @@ memory is rotated and ordinary queries do not expose prior sessions. A
 Harness restart in the same DCS session can resume persisted snapshot and
 identity counters, but Harness process lifetime is not the session boundary.
 
-With persistence enabled, databases live under `runtime/telemetry/`, one file
+With persistence enabled, databases live under `runtime/v2/telemetry/`, one file
 per numeric DCS-gRPC session. They are Harness-owned postmortem artifacts:
 normal queries do not accept raw SQL or an arbitrary historical session ID.
 Do not edit them during normal work.

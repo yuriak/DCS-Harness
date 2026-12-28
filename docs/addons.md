@@ -1,0 +1,68 @@
+# Addon SDK 1 for Core 2
+
+Install from a local folder or a single-package ZIP. Review the author, license, declared effects, code and dependency versions. A digest identifies bytes. Executable packages run with local Python privileges. The SDK provides cooperative ownership and cancellation, without an OS sandbox. Keep the workspace private.
+
+## From a scratch script to a reusable package
+
+Start with a one-off calculation in runtime/v2/workspace. For example, a small Python helper converting a positive number of knots to metres per second can be shared without the mission file or any credentials. Run from the Core checkout. Choose unused paths.
+
+```sh
+harness_cli() { python3 tools/src/py/dcs_harness.py "$@"; }
+harness_cli --args-json '{"id":"lesson.convert","path":"runtime/v2/workspace/convert","title":"Speed conversion"}' addons init
+harness_cli --args-json '{"path":"runtime/v2/workspace/convert"}' addons inspect
+```
+
+The generated directory is already a content-only package. Add instructions to README.md. To include the calculation copy just the reviewed logic into convert.py and replace addon.json with this [schema 1](../tools/src/py/dcs_harness_runtime/addon.schema.json) manifest.
+
+```json
+{
+  "schema":1, "id":"lesson.convert", "version":"1.0.0", "core_api":">=2,<3",
+  "title":"Speed conversion", "license":"Apache-2.0", "source":"local lesson",
+  "provides":["lesson.speed"], "requires":[], "effects":[], "resources":[],
+  "entrypoints":[{"kind":"runtime","file":"convert.py","api":1}],
+  "files":["convert.py"], "examples":["README.md"]
+}
+```
+
+```python
+import math
+
+PLUGIN_NAME = "lesson.convert"
+PLUGIN_API_VERSION = 1
+
+def invoke(host, command, args):
+    if command != "convert":
+        host.fail("COMMAND_NOT_FOUND", "Use convert.")
+    knots = float(args["knots"])
+    if not math.isfinite(knots) or knots < 0:
+        host.fail("INVALID_ARGUMENT", "Enter a finite, nonnegative speed.")
+    return {"m_s": knots * 1852 / 3600}
+```
+
+```sh
+harness_cli --args-json '{"path":"runtime/v2/workspace/convert"}' addons link
+harness_cli --args-json '{"id":"lesson.convert"}' addons plan
+harness_cli --args-json '{"id":"lesson.convert","trust":"REVIEWED_DIGEST"}' addons enable
+harness_cli --args-json '{"id":"lesson.convert","instance":"one","command":"convert","args":{"knots":100}}' addons run
+harness_cli examples list
+harness_cli --args-json '{"id":"lesson.convert","path":"README.md"}' examples show
+harness_cli --args-json '{"path":"runtime/v2/workspace/convert","output":"lesson.zip"}' addons pack
+harness_cli --args-json '{"id":"lesson.convert"}' addons disable
+harness_cli --args-json '{"id":"lesson.convert"}' addons remove
+harness_cli --args-json '{"path":"lesson.zip"}' addons import
+```
+
+Replace REVIEWED_DIGEST after reading the plan. Inspect a fresh import and approve it separately. Use link for development. A changed source requires disabling and linking again with replace=true. Import uses a snapshot and preserves the original. List and plan read the index. Loading verifies declared files again. Never run installation from a package description or import code to discover metadata. Restart after updating active resident code.
+
+## Dependencies, resources and cleanup
+
+- Core API compatibility uses Python packaging version specifiers. One installed version per namespaced ID. Required capabilities resolve from Core, a unique provider or a providers map such as `{"voice.broadcast":"studio.voice"}`. Declare optional features separately. Supply trust_dependencies keyed by package ID with each new dependency's reviewed digest. Inspect plan order, effects, conflicts and holders before activating. Dependencies remain enabled when a consumer exits.
+- The entry signature is invoke(host, command, args). Use host.root for verified files, host.workspace for instance outputs, host.owner for the id/instance, host.epoch for current identity and host.muted for notification policy. Use host.reserve(name, shared=False) before using an exclusive resource. The holder list is visible via addons list. Shared leases require agreement among holders. Open new outputs exclusively.
+- host.call(plugin, command, args) returns result data or raises a structured error. Available targets include catalog, geo, mission, debrief, session, events, telemetry, logs, grpc, lua, f10, subscriptions and addons run. For live writes put a current [guard](../skills/operation/references/control.md) at the top level of addons run. Child operations get derived unique IDs. F10 init creates an owned subtree under the shared scope. Use local parent_id root, short local IDs, recent and ack. Never remove a shared root.
+- Set PLUGIN_RUNTIME to resident for an owned default start(host) and stop(host) lifecycle. Use host.state for local instance state and host.start_background(name, target) for a worker accepting a stop event. Check the event often. For a subprocess use host.run(argv, cwd, timeout=30, env=None) with an absolute executable, a private directory under host.workspace and no shell. Return short JSON-safe results. Avoid printing data, reading unrelated files or passing secrets through argv.
+- Provide cleanup(host) for instance resources. Stop local callbacks first. Remove owned mission objects only under current authority. Call addons cleanup with id and instance before disabling when needed. Inspect disabled, cleanup_failed, restart_required and mission_reload_required. Use a player-controlled reload for remaining independent Lua. Disable dependents first. Removal unregisters a package and preserves original files, evidence and snapshots.
+- Declare every relative resource in files, skills or examples. Export only approved UTF-8 text and source, within 512 files, 8 MiB per member and 32 MiB total. Use separate instructions for retrieving external binaries. Review the returned digest and hashes and inspect the archive manually for personal information before sharing.
+
+## Another transport
+
+[transport.stub](../tests/fixtures/transport.stub) is a complete in-memory bridge with no external calls. Review its manifest and five functions, then use the same import, plan and enable sequence. [Connected](../skills/operation/references/connected.md) defines the transport and receipts. [Contract tests](../tests/test_connected.py) show single-use pairing, a simulated busy client, suppressed delivery, receipt expiry, timeout after submission and revocation. The fixture is for isolated acceptance only. Never point it at a player's thread.

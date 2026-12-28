@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import math
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
@@ -155,7 +156,28 @@ class F10Runtime:
             # Only remove paths this process owns. A session change makes clear()
             # discard stale registrations without touching the new mission.
             try:
-                self.clear()
+                control = getattr(
+                    getattr(self.context, "runtime", None), "control", None
+                )
+                if control is None:
+                    self.clear()
+                elif (
+                    control.mode == "active"
+                    and control.epoch == self._session_id
+                    and self._registrations
+                ):
+                    from .control import ticket
+
+                    guard = {**control.snapshot(), "deadline": time.monotonic() + 3}
+                    token = ticket.set((control, guard))
+                    try:
+                        self.clear()
+                    finally:
+                        ticket.reset(token)
+                elif self._registrations:
+                    self._log(
+                        "f10_shutdown_cleanup_deferred", {"reason": "control_revoked"}
+                    )
             except Exception as error:
                 self._log("f10_shutdown_cleanup_error", {"error": str(error)})
             with self._lock:
@@ -382,7 +404,10 @@ class F10Runtime:
             self._call(
                 MISSION_SERVICE,
                 _menu_method(registration.scope, "Remove", "Item"),
-                {"path": list(registration.path), **registration.scope.request_target()},
+                {
+                    "path": list(registration.path),
+                    **registration.scope.request_target(),
+                },
             )
             self._confirm_operation(session_id)
             removed = self._discard_tree(registration, session_id)
@@ -422,15 +447,16 @@ class F10Runtime:
         limit: int,
         pending_only: bool,
         interaction_id: str | None,
+        interaction_prefix: str = "",
     ) -> dict[str, Any]:
         with self._lock:
             values = [
                 copy.deepcopy(value)
                 for value in reversed(self._pending_inputs)
-                if (not pending_only or not value["acknowledged"])
+                if value["interaction_id"].startswith(interaction_prefix)
+                and (not pending_only or not value["acknowledged"])
                 and (
-                    interaction_id is None
-                    or value["interaction_id"] == interaction_id
+                    interaction_id is None or value["interaction_id"] == interaction_id
                 )
             ][:limit]
             session_id = self._session_id
@@ -584,7 +610,9 @@ class F10Runtime:
                 {},
                 timeout=SESSION_TIMEOUT_SECONDS,
             )
-            value = response.get("session_id") if isinstance(response, Mapping) else None
+            value = (
+                response.get("session_id") if isinstance(response, Mapping) else None
+            )
         if isinstance(value, bool) or not isinstance(value, (str, int)):
             raise HarnessError(
                 ErrorCode.GRPC_CALL_FAILED,
@@ -659,11 +687,14 @@ class F10Runtime:
         command_id = details.get("command_id")
         interaction_id = details.get("interaction_id")
         choice_id = details.get("choice_id")
-        if not all(isinstance(value, str) and value for value in (
-            command_id,
-            interaction_id,
-            choice_id,
-        )):
+        if not all(
+            isinstance(value, str) and value
+            for value in (
+                command_id,
+                interaction_id,
+                choice_id,
+            )
+        ):
             return None
         with self._lock:
             self._require_session(expected_session)
@@ -731,6 +762,9 @@ class F10Runtime:
                 self._input_overflows += 1
             self._pending_inputs.append(selection)
             self._latest_input_mission_time = selection["mission_time"]
+        control = getattr(getattr(self.context, "runtime", None), "control", None)
+        if control is not None:
+            control.player_input(selection)
         self._log(
             "f10_player_input",
             {

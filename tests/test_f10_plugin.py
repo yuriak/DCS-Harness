@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sys
-import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -14,7 +13,6 @@ SOURCE_ROOT = REPOSITORY_ROOT / "tools" / "src" / "py"
 sys.path.insert(0, str(SOURCE_ROOT))
 
 from dcs_harness_runtime.f10_runtime import F10Runtime, F10Scope  # noqa: E402
-from dcs_harness_runtime.logging_utils import LifecycleLogger  # noqa: E402
 from dcs_harness_runtime.resident import AUTOSTART_BUILTINS  # noqa: E402
 from dcs_harness_runtime.result import ErrorCode, HarnessError  # noqa: E402
 from plugins import f10  # noqa: E402
@@ -24,7 +22,9 @@ class FakeRpc:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict, float]] = []
 
-    def __call__(self, service: str, method: str, request: dict, timeout: float) -> dict:
+    def __call__(
+        self, service: str, method: str, request: dict, timeout: float
+    ) -> dict:
         self.calls.append((service, method, dict(request), timeout))
         if method == "GetTime":
             return {"time": 12.5}
@@ -62,13 +62,34 @@ class F10RuntimeTests(unittest.TestCase):
         state.poll_inputs_once()
         self.assertEqual(state.status()["input_cursor"], 0)
         state.init(F10Scope("mission"), "New")
-        state.add_command(item_id="new", parent_id="root:mission", name="New",
-                          interaction_id="new", choice_id="yes", action=None, data={})
-        rows[:] = [{"id": 1, "session_id": "202", "mission_time": 1,
-                   "received_at": "9999-01-01T00:00:00+00:00",
-                   "event_type": "mission_command", "payload": {"mission_command": {
-                       "details": {"source": "dcs_harness", "command_id": "new",
-                                   "interaction_id": "new", "choice_id": "yes"}}}}]
+        state.add_command(
+            item_id="new",
+            parent_id="root:mission",
+            name="New",
+            interaction_id="new",
+            choice_id="yes",
+            action=None,
+            data={},
+        )
+        rows[:] = [
+            {
+                "id": 1,
+                "session_id": "202",
+                "mission_time": 1,
+                "received_at": "9999-01-01T00:00:00+00:00",
+                "event_type": "mission_command",
+                "payload": {
+                    "mission_command": {
+                        "details": {
+                            "source": "dcs_harness",
+                            "command_id": "new",
+                            "interaction_id": "new",
+                            "choice_id": "yes",
+                        }
+                    }
+                },
+            }
+        ]
         self.assertEqual(state.poll_inputs_once(), 1)
         self.assertEqual(state.status()["input_cursor"], 1)
 
@@ -79,7 +100,33 @@ class F10RuntimeTests(unittest.TestCase):
         stopped.set()
         state.run(stopped)
         self.assertEqual(state.status()["registered_item_count"], 0)
-        self.assertTrue(any(call[1] == "RemoveMissionCommandItem" for call in rpc.calls))
+        self.assertTrue(
+            any(call[1] == "RemoveMissionCommandItem" for call in rpc.calls)
+        )
+
+    def test_owner_filter_precedes_limit_and_takeover_prevents_shutdown_write(self):
+        state, rpc = runtime_state()
+        state.init(F10Scope("mission"), "Owned")
+        state._pending_inputs.extend(
+            [
+                {"interaction_id": "demo:a:ask", "acknowledged": False},
+                {"interaction_id": "demo:b:ask", "acknowledged": False},
+            ]
+        )
+        page = state.recent_inputs(
+            limit=1,
+            pending_only=True,
+            interaction_id=None,
+            interaction_prefix="demo:a:",
+        )
+        self.assertEqual(page["inputs"][0]["interaction_id"], "demo:a:ask")
+        state.context.runtime = SimpleNamespace(
+            control=SimpleNamespace(mode="takeover")
+        )
+        stopped = threading.Event()
+        stopped.set()
+        state.run(stopped)
+        self.assertFalse(any(call[1].startswith("Remove") for call in rpc.calls))
 
     def test_session_rotation_invalidates_registered_state(self) -> None:
         current = ["101"]
@@ -153,7 +200,9 @@ class F10RuntimeTests(unittest.TestCase):
             clear_view=False,
         )
 
-        trigger_calls = [call for call in rpc.calls if call[0].endswith("TriggerService")]
+        trigger_calls = [
+            call for call in rpc.calls if call[0].endswith("TriggerService")
+        ]
         self.assertEqual(
             [call[1] for call in trigger_calls],
             ["OutText", "OutTextForCoalition", "OutTextForGroup"],
@@ -163,9 +212,7 @@ class F10RuntimeTests(unittest.TestCase):
         self.assertEqual(mission["mission_time"], 12.5)
         self.assertEqual(coalition["mission_time"], 12.5)
         self.assertEqual(group["mission_time"], 12.5)
-        self.assertEqual(
-            state.status()["latest_outbound_message_mission_time"], 12.5
-        )
+        self.assertEqual(state.status()["latest_outbound_message_mission_time"], 12.5)
 
     def test_mission_menu_crud_uses_returned_paths_and_structured_details(self) -> None:
         state, rpc = runtime_state()
@@ -213,8 +260,12 @@ class F10RuntimeTests(unittest.TestCase):
         self.assertIn("AddGroupCommandSubMenu", methods)
         self.assertIn("RemoveCoalitionCommandItem", methods)
         self.assertIn("RemoveGroupCommandItem", methods)
-        coalition_add = next(call for call in rpc.calls if call[1] == "AddCoalitionCommandSubMenu")
-        group_add = next(call for call in rpc.calls if call[1] == "AddGroupCommandSubMenu")
+        coalition_add = next(
+            call for call in rpc.calls if call[1] == "AddCoalitionCommandSubMenu"
+        )
+        group_add = next(
+            call for call in rpc.calls if call[1] == "AddGroupCommandSubMenu"
+        )
         self.assertEqual(coalition_add[2]["coalition"], "COALITION_RED")
         self.assertEqual(group_add[2]["group_name"], "Springfield 1")
         self.assertEqual(cleared["removed_count"], 2)
@@ -280,9 +331,7 @@ class F10RuntimeTests(unittest.TestCase):
             limit=10, pending_only=True, interaction_id="task-001"
         )
         acknowledged = state.acknowledge(["101:7"])
-        pending = state.recent_inputs(
-            limit=10, pending_only=True, interaction_id=None
-        )
+        pending = state.recent_inputs(limit=10, pending_only=True, interaction_id=None)
 
         self.assertEqual(recent["inputs"][0]["input_id"], "101:7")
         self.assertEqual(recent["inputs"][0]["action"], "acknowledge_task")
@@ -358,7 +407,9 @@ class F10PluginTests(unittest.TestCase):
             state=state,
             task_status=lambda: {"session-monitor": {"state": "running"}},
         )
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
 
         initialized = f10.invoke(context, "init", {"scope": "mission"})
         added = f10.invoke(
@@ -399,13 +450,18 @@ class F10PluginTests(unittest.TestCase):
     def test_plugin_validates_scope_targets_and_payload_bounds_before_rpc(self) -> None:
         state, rpc = runtime_state()
         handle = SimpleNamespace(state=state, task_status=lambda: {})
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
 
         invalid_calls = (
             ("send", {"scope": "mission", "coalition": "blue", "text": "x"}),
             ("send", {"scope": "group", "text": "x", "group_id": 0}),
             ("init", {"scope": "coalition", "coalition": "all"}),
-            ("add-menu", {"item_id": "root:fake", "parent_id": "root:mission", "name": "x"}),
+            (
+                "add-menu",
+                {"item_id": "root:fake", "parent_id": "root:mission", "name": "x"},
+            ),
             (
                 "add-command",
                 {
@@ -430,7 +486,9 @@ class F10PluginTests(unittest.TestCase):
         events: list[dict] = []
         state, _ = runtime_state(events=events)
         handle = SimpleNamespace(state=state, task_status=lambda: {})
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
         initialized = f10.invoke(context, "init", {"scope": "mission"})
         ping = initialized["player_ping"]["registration"]
         events.append(
@@ -483,7 +541,9 @@ class F10PluginTests(unittest.TestCase):
     def test_group_root_id_with_spaces_can_be_used_as_parent(self) -> None:
         state, rpc = runtime_state()
         handle = SimpleNamespace(state=state, task_status=lambda: {})
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
 
         root = f10.invoke(
             context,
@@ -513,7 +573,9 @@ class F10PluginTests(unittest.TestCase):
     def test_command_data_rejects_non_finite_and_excessive_nesting(self) -> None:
         state, rpc = runtime_state()
         handle = SimpleNamespace(state=state, task_status=lambda: {})
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
         base = {
             "item_id": "choice",
             "parent_id": "root:mission",
@@ -543,7 +605,9 @@ class F10PluginTests(unittest.TestCase):
 
         state, _ = runtime_state()
         handle = SimpleNamespace(state=state, task_status=lambda: {})
-        context = SimpleNamespace(runtime=SimpleNamespace(plugin_handle=lambda name: handle))
+        context = SimpleNamespace(
+            runtime=SimpleNamespace(plugin_handle=lambda name: handle)
+        )
         with self.assertRaises(HarnessError) as arguments:
             f10.invoke(context, "status", {"unexpected": True})
         self.assertEqual(arguments.exception.code, ErrorCode.INVALID_ARGUMENT)

@@ -2,12 +2,12 @@
 
 Use this reference when a task or live mission needs selective context to
 survive Agent turns, context compaction, a Harness restart, or a DCS mission
-session change. `runtime/memory/` is an Agent-owned file workspace, not a
+session change. `runtime/v2/memory/` is an Agent-owned file workspace, not a
 Harness service or source of current simulator truth.
 
 ## Appropriate contents
 
-A lightweight `runtime/memory/MEMORY.md` may retain:
+A lightweight `runtime/v2/memory/MEMORY.md` may retain:
 
 - current mission/session identity and operating mode;
 - the short current plan;
@@ -19,7 +19,7 @@ A lightweight `runtime/memory/MEMORY.md` may retain:
 
 The suggested headings are optional. Adapt or omit them rather than growing a
 universal schema. Future campaign work may use task-chosen files below
-`runtime/memory/campaign/`, but no campaign structure is defined yet.
+`runtime/v2/memory/campaign/`, but no campaign structure is defined yet.
 
 ## Update discipline
 

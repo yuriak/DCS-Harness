@@ -246,6 +246,7 @@ class EventStore:
         event_type: str | None = None,
         event_types: Any = None,
         after_id: Any = None,
+        ascending: bool = False,
         initiator_unit: Any = None,
         initiator_group: Any = None,
         target_unit: Any = None,
@@ -313,7 +314,7 @@ class EventStore:
         sql = (
             "SELECT id, dcs_session_id, mission_time, received_at, "
             "event_type, source, sources_json, payload_json, normalized_json FROM events"
-            f"{where} ORDER BY id DESC LIMIT ?"
+            f"{where} ORDER BY id {'ASC' if ascending else 'DESC'} LIMIT ?"
         )
         with closing(self._connect()) as connection:
             connection.row_factory = sqlite3.Row

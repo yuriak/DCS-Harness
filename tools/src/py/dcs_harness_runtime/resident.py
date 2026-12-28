@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field as data_field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -25,7 +25,7 @@ DEFAULT_TASK_JOIN_TIMEOUT = 5.0
 @dataclass
 class ResidentPluginInstance:
     loaded: LoadedPlugin
-    state: Any = field(default=None, repr=False)
+    state: Any = data_field(default=None, repr=False)
     lifecycle_state: str = "starting"
     started_at: float | None = None
     stopped_at: float | None = None
@@ -51,9 +51,7 @@ class PluginRuntimeHandle:
     def stop_event(self) -> threading.Event:
         return self._runtime.stop_event
 
-    def start_background(
-        self, name: str, target: BackgroundTarget
-    ) -> BackgroundTask:
+    def start_background(self, name: str, target: BackgroundTarget) -> BackgroundTask:
         return self._runtime.background.start(self.plugin, name, target)
 
     def task_status(self) -> dict[str, dict[str, Any]]:
@@ -74,10 +72,10 @@ class CapabilityRuntime:
         self.resolver = PluginResolver(self.repository_root)
         self.cache = PluginCache(self.resolver)
         self.call_logger = LifecycleLogger(
-            self.repository_root / "runtime" / "logs" / "calls.jsonl"
+            self.repository_root / "runtime" / "v2" / "logs" / "calls.jsonl"
         )
         self.runtime_logger = LifecycleLogger(
-            self.repository_root / "runtime" / "logs" / "runtime.jsonl"
+            self.repository_root / "runtime" / "v2" / "logs" / "runtime.jsonl"
         )
         self.background = BackgroundTaskManager(self.runtime_logger)
         self.stop_event = threading.Event()
@@ -86,6 +84,19 @@ class CapabilityRuntime:
         self._start_order: list[str] = []
         self._lock = threading.RLock()
         self._lifecycle_state = "running"
+        from .addons import Addons
+        from .control import Control
+        from .connected import Connected
+        from .ui import Panel
+
+        self.control = Control(self)
+        self.addons = Addons(self)
+        self.connected = Connected(self)
+        self.ui = Panel(self)
+        self.artifact_summary = {}
+        if mode == "resident":
+            self.connected.start()
+            self.background.start("session", "identity", self.control.monitor)
 
     def dispatch(
         self,
@@ -95,9 +106,7 @@ class CapabilityRuntime:
         *,
         request_id: str | None = None,
     ) -> ResultEnvelope:
-        return self.dispatcher.dispatch(
-            plugin, command, args, request_id=request_id
-        )
+        return self.dispatcher.dispatch(plugin, command, args, request_id=request_id)
 
     def prepare_plugin(self, name: str) -> tuple[LoadedPlugin, str]:
         spec = self.resolver.resolve(name)
@@ -185,6 +194,13 @@ class CapabilityRuntime:
 
     def describe_plugin(self, name: str) -> tuple[dict[str, Any], str]:
         spec = self.resolver.resolve(name)
+        if spec.source.value == "runtime":
+            return {
+                "name": name,
+                "source": "runtime",
+                "status": "not_loaded",
+                "validation": "static",
+            }, "not_loaded"
         return self.cache.describe(spec)
 
     def validate_plugin(self, value: str) -> tuple[LoadedPlugin, str]:
@@ -236,9 +252,7 @@ class CapabilityRuntime:
         discovery = self.resolver.discover()
         conflicts = set(discovery["conflicts"])
         names = sorted(
-            set(discovery["builtin"])
-            | set(discovery["runtime"])
-            | conflicts
+            set(discovery["builtin"]) | set(discovery["runtime"]) | conflicts
         )
         reports: dict[str, dict[str, Any]] = {}
         for name in names:
@@ -251,6 +265,9 @@ class CapabilityRuntime:
                     },
                     "duration_ms": 0.0,
                 }
+                continue
+            if name in discovery["runtime"] and name not in self._plugins:
+                reports[name] = {"report_status": "not_loaded", "source": "runtime"}
                 continue
             reports[name] = self._fast_plugin_report(name)
 
@@ -271,7 +288,9 @@ class CapabilityRuntime:
                 "unavailable"
                 if self._lifecycle_state != "running"
                 or (session_id is None and mission_time is None)
-                else "degraded" if warnings else "ready"
+                else "degraded"
+                if warnings
+                else "ready"
             ),
             "runtime": {"mode": self.mode, "state": self._lifecycle_state},
             "session_id": session_id,
@@ -365,9 +384,7 @@ class CapabilityRuntime:
             return self._finish_fast_report(value, started)
 
     @staticmethod
-    def _finish_fast_report(
-        value: dict[str, Any], started: float
-    ) -> dict[str, Any]:
+    def _finish_fast_report(value: dict[str, Any], started: float) -> dict[str, Any]:
         value["duration_ms"] = round((time.monotonic() - started) * 1000.0, 3)
         return value
 
@@ -487,6 +504,12 @@ class CapabilityRuntime:
             for name in names:
                 self.background.signal_plugin(name)
 
+        if self.mode == "resident":
+            self.connected.close()
+            self.addons.close()
+            for owner in ("connected", "session"):
+                self.background.signal_plugin(owner)
+                self.background.join_plugin(owner, 2)
         for name in names:
             instance = self._instance(name)
             handle = PluginRuntimeHandle(self, name)

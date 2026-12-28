@@ -8,12 +8,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+LOCAL = build_opener(ProxyHandler({}), NoRedirect())
 
 from .result import ErrorCode, HarnessError, ResultEnvelope
 
 
-SERVER_API_VERSION = 1
+SERVER_API_VERSION = 2
 LOOPBACK_HOST = "127.0.0.1"
 AUTO_READY_ATTEMPTS = 3
 AUTO_READY_INTERVAL_SECONDS = 0.1
@@ -27,6 +35,7 @@ class ServerState:
     port: int
     started_at: str
     api_version: int
+    key: str = ""
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "ServerState":
@@ -37,6 +46,7 @@ class ServerState:
                 port=int(value["port"]),
                 started_at=str(value["started_at"]),
                 api_version=int(value["api_version"]),
+                key=str(value.get("key", "")),
             )
         except (KeyError, TypeError, ValueError) as error:
             raise HarnessError(
@@ -68,7 +78,7 @@ class ServerClient:
         timeout: float = 0.25,
         invoke_timeout: float = DEFAULT_INVOKE_TIMEOUT_SECONDS,
     ) -> None:
-        self.state_path = repository_root.resolve() / "runtime" / "server.json"
+        self.state_path = repository_root.resolve() / "runtime" / "v2" / "server.json"
         # Health probes must stay short so auto backend selection remains bounded.
         self.timeout = timeout
         # Plugin calls may legitimately run up to the public 300-second gRPC limit.
@@ -107,13 +117,14 @@ class ServerClient:
         method = "GET"
         if payload is not None:
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            headers["X-Harness-Key"] = state.key
             headers["Content-Type"] = "application/json"
             method = "POST"
         request = Request(
             self._url(state, path), data=data, headers=headers, method=method
         )
         try:
-            with urlopen(request, timeout=timeout) as response:
+            with LOCAL.open(request, timeout=timeout) as response:
                 body = response.read()
         except (HTTPError, URLError, OSError, TimeoutError) as error:
             raise HarnessError(
@@ -175,6 +186,61 @@ class ServerClient:
         assert last_error is not None
         raise last_error
 
+    def ensure_started(self, root):
+        import sys, subprocess, os
+        from .local_lock import acquire
+
+        lock = None
+        try:
+            try:
+                lock = acquire(root, "startup.lock")
+            except HarnessError:
+                pass
+            if lock:
+                try:
+                    return self.health()
+                except HarnessError as e:
+                    if (e.details or {}).get("server_api_version"):
+                        raise
+                options = (
+                    {
+                        "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP
+                        | subprocess.DETACHED_PROCESS
+                    }
+                    if os.name == "nt"
+                    else {"start_new_session": True}
+                )
+                with (self.state_path.parent / "startup.log").open("ab") as log:
+                    subprocess.Popen(
+                        [
+                            sys.executable,
+                            str(root / "tools/src/py/dcs_harness.py"),
+                            "--port",
+                            "0",
+                            "serve",
+                        ],
+                        cwd=root,
+                        stdin=subprocess.DEVNULL,
+                        stdout=log,
+                        stderr=log,
+                        **options,
+                    )
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                try:
+                    return self.health()
+                except HarnessError as e:
+                    if (e.details or {}).get("server_api_version"):
+                        raise
+                time.sleep(0.1)
+            raise HarnessError(
+                ErrorCode.SERVER_UNAVAILABLE,
+                "Startup timed out. Inspect runtime/v2/startup.log.",
+            )
+        finally:
+            if lock:
+                lock.close()
+
     def invoke(
         self,
         plugin: str,
@@ -185,26 +251,26 @@ class ServerClient:
         state: ServerState | None = None,
     ) -> ResultEnvelope:
         state = self.health(state)
-        value = self._request(
-            state,
-            "/invoke",
-            payload={
-                "plugin": plugin,
-                "command": command,
-                "args": dict(args),
-                "request_id": request_id,
-            },
-            timeout=self.invoke_timeout,
-        )
-        if not isinstance(value, dict):
-            raise HarnessError(
-                ErrorCode.SERVER_UNAVAILABLE,
-                "Resident server returned an invalid result envelope.",
-            )
         try:
+            value = self._request(
+                state,
+                "/invoke",
+                payload={
+                    "plugin": plugin,
+                    "command": command,
+                    "args": dict(args),
+                    "request_id": request_id,
+                },
+                timeout=self.invoke_timeout,
+            )
             return ResultEnvelope.from_dict(value)
-        except (KeyError, TypeError, ValueError) as error:
+        except (HarnessError, KeyError, ValueError, TypeError, AttributeError) as exc:
             raise HarnessError(
-                ErrorCode.SERVER_UNAVAILABLE,
-                "Resident server returned an invalid result envelope.",
-            ) from error
+                ErrorCode.EFFECT_UNKNOWN,
+                "Reply unavailable after submission. Inspect control history before acting.",
+                details={
+                    "sent": "unknown",
+                    "retry_safe": False,
+                    "operation_id": (args.get("guard") or {}).get("operation_id"),
+                },
+            ) from exc

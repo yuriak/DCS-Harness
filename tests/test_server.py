@@ -48,7 +48,7 @@ class RuntimeRepository:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.builtin = root / "tools" / "src" / "py" / "plugins"
-        self.runtime = root / "runtime" / "plugins" / "py"
+        self.runtime = root / "runtime" / "v2" / "plugins" / "py"
         self.builtin.mkdir(parents=True)
         self.runtime.mkdir(parents=True)
         (root / ".gitmodules").touch()
@@ -136,13 +136,15 @@ class ResidentServerTests(unittest.TestCase):
         self.server.shutdown()
         self.thread.join(timeout=3)
         self.assertFalse(self.thread.is_alive())
-        self.assertFalse((self.repository.root / "runtime" / "server.json").exists())
+        self.assertFalse(
+            (self.repository.root / "runtime" / "v2" / "server.json").exists()
+        )
         self.temporary.cleanup()
 
     def test_health_is_loopback_and_state_is_published(self) -> None:
         self.assertEqual(self.state.host, "127.0.0.1")
         self.assertEqual(self.state.port, self.server.port)
-        self.assertEqual(self.state.api_version, 1)
+        self.assertEqual(self.state.api_version, 2)
         with urlopen(
             f"http://{self.state.host}:{self.state.port}/health", timeout=1
         ) as response:
@@ -167,7 +169,7 @@ class ResidentServerTests(unittest.TestCase):
     def test_invoke_can_outlive_short_health_timeout(self) -> None:
         self.repository.write_builtin_source(
             "slow",
-            '''\
+            """\
 import time
 
 PLUGIN_NAME = "slow"
@@ -176,13 +178,11 @@ PLUGIN_API_VERSION = 1
 def invoke(context, command, args):
     time.sleep(0.35)
     return {"completed": True}
-''',
+""",
         )
         client = ServerClient(self.repository.root, timeout=0.25)
 
-        result = client.invoke(
-            "slow", "wait", {}, request_id="slow", state=self.state
-        )
+        result = client.invoke("slow", "wait", {}, request_id="slow", state=self.state)
 
         self.assertTrue(result.ok)
         self.assertEqual(result.data, {"completed": True})
@@ -281,9 +281,7 @@ class ServerReadinessTests(unittest.TestCase):
     def test_wait_until_ready_retries_published_state_health(self) -> None:
         client = ServerClient(Path("."))
         state = ServerState(123, "127.0.0.1", 7777, "now", 1)
-        unavailable = HarnessError(
-            ErrorCode.SERVER_UNAVAILABLE, "not ready yet"
-        )
+        unavailable = HarnessError(ErrorCode.SERVER_UNAVAILABLE, "not ready yet")
         client.load_state = Mock(return_value=state)
         client.health = Mock(side_effect=(unavailable, unavailable, state))
 
@@ -298,9 +296,7 @@ class ServerReadinessTests(unittest.TestCase):
     def test_wait_until_ready_is_bounded_when_health_stays_unavailable(self) -> None:
         client = ServerClient(Path("."))
         state = ServerState(123, "127.0.0.1", 7777, "now", 1)
-        unavailable = HarnessError(
-            ErrorCode.SERVER_UNAVAILABLE, "still unavailable"
-        )
+        unavailable = HarnessError(ErrorCode.SERVER_UNAVAILABLE, "still unavailable")
         client.load_state = Mock(return_value=state)
         client.health = Mock(side_effect=unavailable)
 
@@ -314,20 +310,26 @@ class ServerReadinessTests(unittest.TestCase):
 
 
 class BackendSelectionTests(unittest.TestCase):
-    def test_auto_falls_back_to_direct(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
+    def test_unknown_operation_never_falls_back_to_direct(self):
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(
+                ServerClient,
+                "ensure_started",
+                side_effect=HarnessError(ErrorCode.SERVER_UNAVAILABLE, "offline"),
+            ),
+        ):
             repository = RuntimeRepository(Path(temporary))
             repository.write_builtin("alpha")
-            result = invoke_request(
-                repository.root,
-                backend="auto",
-                plugin="alpha",
-                command="value",
-                args={},
-                request_id="auto-direct",
-            )
-        self.assertTrue(result.ok)
-        self.assertEqual(result.meta["backend"], "direct")
+            with self.assertRaises(HarnessError):
+                invoke_request(
+                    repository.root,
+                    backend="auto",
+                    plugin="alpha",
+                    command="value",
+                    args={},
+                    request_id="offline",
+                )
 
     def test_explicit_server_fails_when_unavailable(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -347,14 +349,14 @@ class BackendSelectionTests(unittest.TestCase):
     def test_direct_does_not_read_server_state(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             repository = RuntimeRepository(Path(temporary))
-            repository.write_builtin("alpha")
-            state = repository.root / "runtime" / "server.json"
+            repository.write_builtin("catalog")
+            state = repository.root / "runtime" / "v2" / "server.json"
             state.parent.mkdir(parents=True, exist_ok=True)
             state.write_text("not-json", encoding="utf-8")
             result = invoke_request(
                 repository.root,
                 backend="direct",
-                plugin="alpha",
+                plugin="catalog",
                 command="value",
                 args={},
                 request_id="direct",
@@ -371,7 +373,7 @@ class ServerResidentLifecycleTests(unittest.TestCase):
             stop_marker = repository.root / "resident-stopped"
             repository.write_builtin_source(
                 "resident",
-                f'''\
+                f"""\
 from pathlib import Path
 
 PLUGIN_NAME = "resident"
@@ -391,7 +393,7 @@ def invoke(context, command, args):
 
 def stop(context, runtime):
     Path({str(stop_marker)!r}).write_text("stopped")
-''',
+""",
             )
             server = CapabilityServer(
                 repository.root,
@@ -424,6 +426,7 @@ def stop(context, runtime):
             plugin = health["runtime"]["plugins"]["resident"]
             self.assertEqual(plugin["state"], "running")
             self.assertEqual(plugin["background_tasks"]["worker"]["state"], "running")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,7 @@
 # Typed DCS-gRPC operations
 
+Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+
 The built-in **grpc** plugin discovers services and schemas from the generated
 protobuf descriptor graph. It is a generic typed unary caller, not a
 hand-maintained RPC catalog.
@@ -27,10 +29,10 @@ streaming behavior.
 ## Discovery examples
 
 ~~~bash
-runtime/venv/bin/python tools/src/py/dcs_harness.py \
+runtime/v2/venv/bin/python tools/src/py/dcs_harness.py \
   --backend auto grpc services
 
-runtime/venv/bin/python tools/src/py/dcs_harness.py \
+runtime/v2/venv/bin/python tools/src/py/dcs_harness.py \
   --backend auto --args-json '{"service":"metadata","method":"GetHealth"}' \
   grpc describe
 ~~~
@@ -67,5 +69,5 @@ For exact current behavior, inspect:
 
 - tools/src/py/plugins/grpc.py
 - tools/src/py/dcs_harness_runtime/grpc_support.py
-- runtime/generated/grpc/
+- runtime/v2/generated/grpc/
 - third_party/dcs-grpc/protos/

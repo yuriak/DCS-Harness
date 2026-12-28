@@ -217,6 +217,8 @@ class EventCollector:
                         source="grpc",
                         normalized=normalized,
                     )
+                    control=getattr(self.context.runtime,"control",None)
+                    if control:control.signal()
                     self._set(last_event_at=datetime.now(timezone.utc).isoformat())
         finally:
             with self._lock:

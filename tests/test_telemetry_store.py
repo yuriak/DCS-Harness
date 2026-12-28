@@ -81,7 +81,7 @@ class TelemetryStoreTests(unittest.TestCase):
     def test_schema_indexes_atomic_write_and_nulls(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            catalog = TelemetryStoreCatalog(root / "runtime" / "telemetry", root)
+            catalog = TelemetryStoreCatalog(root / "runtime" / "v2" / "telemetry", root)
             store = catalog.select("100")
             first = memory().append(snapshot("100", 1, [sample(1), sample(2)]))
             first["units"][1]["unit"]["name"] = None
@@ -140,7 +140,7 @@ class TelemetryStoreTests(unittest.TestCase):
     def test_catalog_is_per_session_reopens_and_rejects_unsafe_ids(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            telemetry_root = root / "runtime" / "telemetry"
+            telemetry_root = root / "runtime" / "v2" / "telemetry"
             catalog = TelemetryStoreCatalog(telemetry_root, root)
             first = catalog.select("100")
             reopened = catalog.select("100")
@@ -151,7 +151,7 @@ class TelemetryStoreTests(unittest.TestCase):
             self.assertRegex(first.path.name, r"^\d{8}-\d{6}_100\.sqlite$")
             self.assertEqual(
                 catalog.display_path(first),
-                f"runtime/telemetry/{first.path.name}",
+                f"runtime/v2/telemetry/{first.path.name}",
             )
             self.assertEqual(len(list(telemetry_root.glob("*.sqlite"))), 2)
             with self.assertRaises(ValueError):
@@ -160,7 +160,7 @@ class TelemetryStoreTests(unittest.TestCase):
     def test_resume_preserves_partial_absence_and_advances_ids(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            catalog = TelemetryStoreCatalog(root / "runtime" / "telemetry", root)
+            catalog = TelemetryStoreCatalog(root / "runtime" / "v2" / "telemetry", root)
             store = catalog.select("100")
             first_memory = memory()
             first = first_memory.append(

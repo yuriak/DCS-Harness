@@ -81,13 +81,13 @@ class GrpcPluginTests(unittest.TestCase):
     def setUp(self) -> None:
         self.context = Context(
             repository_root=REPOSITORY_ROOT,
-            environment_path=REPOSITORY_ROOT / "config" / "environment.yaml",
+            environment_path=REPOSITORY_ROOT / "runtime" / "v2" / "environment.yaml",
             environment={
                 "setup": {"status": "READY"},
                 "grpc": {"client_host": "127.0.0.1", "port": 50051},
             },
-            runtime_root=REPOSITORY_ROOT / "runtime",
-            generated_root=REPOSITORY_ROOT / "runtime" / "generated",
+            runtime_root=REPOSITORY_ROOT / "runtime" / "v2",
+            generated_root=REPOSITORY_ROOT / "runtime" / "v2" / "generated",
         )
         self.channel = FakeChannel()
         self.context._grpc_channel = self.channel
@@ -111,6 +111,14 @@ class GrpcPluginTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.context.close()
+
+    def test_descriptor_defaults_only_after_success(self):
+        from dcs_grpc.dcs.hook.v0 import hook_pb2
+        from dcs_grpc.dcs.srs.v0 import srs_pb2
+        self.channel.responses["/dcs.hook.v0.HookService/GetPaused"]=hook_pb2.GetPausedResponse()
+        self.channel.responses["/dcs.srs.v0.SrsService/GetClients"]=srs_pb2.GetClientsResponse()
+        self.assertEqual(self.support.call("HookService","GetPaused",{}),{"paused":False})
+        self.assertEqual(self.support.call("SrsService","GetClients",{}),{"clients":[]})
 
     def test_services_are_discovered_from_descriptors(self) -> None:
         services = self.support.services()

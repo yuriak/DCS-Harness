@@ -116,13 +116,12 @@ def describe() -> dict[str, Any]:
                     "limit": {"type": "integer", "default": DEFAULT_INPUT_LIMIT},
                     "pending_only": {"type": "boolean", "default": False},
                     "interaction_id": {"type": "string", "required": False},
+                    "interaction_prefix": {"type": "string", "required": False},
                 },
             },
             "ack": {
                 "description": "Acknowledge current-session player selections by input ID.",
-                "arguments": {
-                    "input_ids": {"type": "array[string]", "required": True}
-                },
+                "arguments": {"input_ids": {"type": "array[string]", "required": True}},
             },
         },
         "notes": [
@@ -219,7 +218,15 @@ def invoke(context: Any, command: str, args: Mapping[str, Any]) -> Any:
     if command == "add-command":
         _reject_unknown(
             args,
-            {"item_id", "parent_id", "name", "interaction_id", "choice_id", "action", "data"},
+            {
+                "item_id",
+                "parent_id",
+                "name",
+                "interaction_id",
+                "choice_id",
+                "action",
+                "data",
+            },
         )
         action = args.get("action")
         if action is not None:
@@ -236,12 +243,16 @@ def invoke(context: Any, command: str, args: Mapping[str, Any]) -> Any:
         )
     if command == "remove":
         _reject_unknown(args, {"item_id"})
-        return state.remove(_identifier(args.get("item_id"), "item_id", allow_root=True))
+        return state.remove(
+            _identifier(args.get("item_id"), "item_id", allow_root=True)
+        )
     if command == "clear":
         _reject_unknown(args, set())
         return state.clear()
     if command == "recent":
-        _reject_unknown(args, {"limit", "pending_only", "interaction_id"})
+        _reject_unknown(
+            args, {"limit", "pending_only", "interaction_id", "interaction_prefix"}
+        )
         limit = _bounded_integer(
             args.get("limit", DEFAULT_INPUT_LIMIT),
             "limit",
@@ -258,6 +269,11 @@ def invoke(context: Any, command: str, args: Mapping[str, Any]) -> Any:
             limit=limit,
             pending_only=pending_only,
             interaction_id=interaction_id,
+            interaction_prefix=_identifier(
+                args["interaction_prefix"], "interaction_prefix"
+            )
+            if "interaction_prefix" in args
+            else "",
         )
     if command == "ack":
         _reject_unknown(args, {"input_ids"})
@@ -291,7 +307,9 @@ def fast_report(context: Any, runtime: Any) -> Mapping[str, Any]:
         "pending_player_inputs": status["pending_player_inputs"],
         "stored_player_inputs": status["stored_player_inputs"],
         "latest_input_mission_time": status["latest_input_mission_time"],
-        "latest_outbound_message_mission_time": status["latest_outbound_message_mission_time"],
+        "latest_outbound_message_mission_time": status[
+            "latest_outbound_message_mission_time"
+        ],
         "latest_outbound_message_at": status["latest_outbound_message_at"],
         "session_monitor": status["session_monitor"],
         "last_session_check_at": status["last_session_check_at"],
@@ -314,11 +332,7 @@ def _ensure_player_ping(
     suffix = hashlib.sha256(scope.key.encode("utf-8")).hexdigest()[:12]
     item_id = f"system.player_ping.{suffix}"
     existing = next(
-        (
-            value
-            for value in state.registrations()
-            if value["item_id"] == item_id
-        ),
+        (value for value in state.registrations() if value["item_id"] == item_id),
         None,
     )
     if existing is not None:
@@ -385,7 +399,9 @@ def _coalition(value: Any) -> str:
     return COALITIONS[value.casefold()]
 
 
-def _reject_inapplicable_target(args: Mapping[str, Any], scope: str, *, menu: bool) -> None:
+def _reject_inapplicable_target(
+    args: Mapping[str, Any], scope: str, *, menu: bool
+) -> None:
     group_field = "group_name" if menu else "group_id"
     if scope != "coalition" and "coalition" in args:
         raise _invalid("coalition is only valid for coalition scope.")

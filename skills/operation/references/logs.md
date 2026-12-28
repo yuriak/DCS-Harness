@@ -61,4 +61,4 @@ For exact current behavior, inspect:
 
 - tools/src/py/plugins/logs.py
 - tools/src/py/dcs_harness_runtime/log_collector.py
-- config/environment.yaml for current technical source paths
+- runtime/v2/environment.yaml for current technical source paths

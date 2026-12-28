@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import io
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,7 +42,7 @@ class RuntimeRepository:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.builtin = root / "tools" / "src" / "py" / "plugins"
-        self.runtime = root / "runtime" / "plugins" / "py"
+        self.runtime = root / "runtime" / "v2" / "plugins" / "py"
         self.builtin.mkdir(parents=True)
         self.runtime.mkdir(parents=True)
         (root / ".gitmodules").touch()
@@ -229,7 +230,7 @@ class DispatcherTests(unittest.TestCase):
             self.assertTrue(result.ok)
             self.assertEqual(result.meta["plugin_source"], "builtin")
             record_text = (
-                repository.root / "runtime" / "logs" / "calls.jsonl"
+                repository.root / "runtime" / "v2" / "logs" / "calls.jsonl"
             ).read_text(encoding="utf-8")
             record = json.loads(record_text)
             self.assertEqual(record["plugin"], "alpha")
@@ -262,13 +263,19 @@ def invoke(context, command, args):
 
 class CliTests(unittest.TestCase):
     def run_cli(self, *arguments: str) -> tuple[subprocess.CompletedProcess[str], dict]:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        (root / ".gitmodules").touch()
+        source = root / "tools/src/py"
+        shutil.copytree(SETUP_SOURCE, source, ignore=shutil.ignore_patterns("__pycache__"))
         completed = subprocess.run(
             [
                 sys.executable,
-                str(SETUP_SOURCE / "dcs_harness.py"),
+                str(source / "dcs_harness.py"),
                 *arguments,
             ],
-            cwd=REPOSITORY_ROOT,
+            cwd=root,
             check=False,
             capture_output=True,
             text=True,
@@ -304,11 +311,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(payload["meta"]["backend_requested"], "auto")
 
     def test_runtime_venv_detection_uses_prefix_not_resolved_executable(self) -> None:
-        runtime_python = REPOSITORY_ROOT / "runtime" / "venv" / "bin" / "python"
+        runtime_python = REPOSITORY_ROOT / "runtime" / "v2" / "venv" / "bin" / "python"
         self.assertTrue(
             _running_in_runtime_venv(
                 runtime_python,
-                REPOSITORY_ROOT / "runtime" / "venv",
+                REPOSITORY_ROOT / "runtime" / "v2" / "venv",
             )
         )
         self.assertFalse(

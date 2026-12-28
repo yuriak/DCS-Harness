@@ -114,8 +114,8 @@ class LuaSupport:
         allowed_roots = tuple(
             resolved_root
             for configured_root in (
-                root / "runtime" / "workspace",
-                root / "runtime" / "plugins" / "lua",
+                root / "runtime" / "v2" / "workspace",
+                root / "runtime" / "v2" / "plugins" / "lua",
             )
             if self._is_relative_to(
                 resolved_root := configured_root.resolve(), root

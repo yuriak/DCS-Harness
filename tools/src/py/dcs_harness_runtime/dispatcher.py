@@ -25,7 +25,7 @@ class Dispatcher:
         self.repository_root = runtime.repository_root
         self.backend = runtime.backend
         self.lifecycle_logger = lifecycle_logger or LifecycleLogger(
-            self.repository_root / "runtime" / "logs" / "calls.jsonl"
+            self.repository_root / "runtime" / "v2" / "logs" / "calls.jsonl"
         )
 
     def dispatch(
@@ -39,9 +39,11 @@ class Dispatcher:
         request_id = request_id or uuid.uuid4().hex
         started = time.perf_counter()
         started_at = time.time()
-        plugin_source: str | None = None
-        plugin_load = "not_loaded"
-        plugin_runtime: str | None = None
+        dispatch_meta = {
+            "plugin_source": None,
+            "plugin_load": "not_loaded",
+            "plugin_runtime": None,
+        }
         error_code: str | None = None
 
         try:
@@ -51,12 +53,13 @@ class Dispatcher:
                     "A plugin command is required.",
                 )
             request_args = dict(args or {})
-            loaded, plugin_load = self.runtime.prepare_plugin(plugin)
-            plugin_source = loaded.spec.source.value
-            plugin_runtime = loaded.runtime.value
-            data = loaded.invoke(self.runtime.context, command, request_args)
+            from .routes import route
+
+            data = route(
+                self.runtime, plugin, command, request_args, request_id, dispatch_meta
+            )
             try:
-                json.dumps(data, ensure_ascii=False)
+                json.dumps(data, ensure_ascii=False, allow_nan=False)
             except (TypeError, ValueError) as error:
                 raise HarnessError(
                     ErrorCode.INTERNAL_ERROR,
@@ -77,6 +80,9 @@ class Dispatcher:
             )
             error_code = result_error.code.value
 
+        plugin_source, plugin_load, plugin_runtime = (
+            dispatch_meta[k] for k in ("plugin_source", "plugin_load", "plugin_runtime")
+        )
         duration_ms = round((time.perf_counter() - started) * 1000, 3)
         finished_at = time.time()
         meta: dict[str, Any] = {
@@ -86,6 +92,11 @@ class Dispatcher:
             "plugin_runtime": plugin_runtime,
             "duration_ms": duration_ms,
         }
+        meta.update(
+            checked_at=finished_at,
+            session_epoch=self.runtime.control.epoch,
+            source=plugin,
+        )
         if result_error is None:
             envelope = ResultEnvelope.success(
                 request_id=request_id,

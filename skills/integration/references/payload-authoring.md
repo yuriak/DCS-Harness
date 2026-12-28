@@ -24,7 +24,7 @@ validation result is false or whose required pylon definition is unavailable.
 
 Copy
 [`../assets/mission-authoring/payload_application.py`](../assets/mission-authoring/payload_application.py)
-into the task's `runtime/workspace/` directory. Keep the catalog-validated
+into the task's `runtime/v2/workspace/` directory. Keep the catalog-validated
 plan in task-local data rather than embedding a remembered CLSID in durable
 Harness knowledge. The relevant authorer shape is:
 

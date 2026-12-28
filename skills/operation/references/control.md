@@ -1,0 +1,65 @@
+# Session and write control · 接管与恢复
+
+Run from Core. In the following shell examples define a convenience function once.
+
+```sh
+harness_cli() { python3 tools/src/py/dcs_harness.py "$@"; }
+harness_cli doctor
+harness_cli session attach
+harness_cli session status
+harness_cli grpc call HookService GetPaused
+```
+
+Attach reads the session twice around live observations. An optional request such as `{"units":["TestFlight-1"],"libraries":["mist"],"expect":{"theatre":"Caucasus"}}` checks prerequisites. Use only the names actually required. Monitor refresh retains these criteria. Unreachable, unknown identity, missing facts or a changed mission require a new check. The profile name is configuration. A session ID cannot establish the exact loaded file, a process epoch or player occupancy. Inspect occupied_units and any missing coalition observations. The process marker is a hash of the current log mirror path. Compare the mission basename, slot, log evidence and Mission Editor handoff independently. Check readiness and simulation pause independently. A false paused value and an empty clients array are valid successful responses.
+
+## Grant control explicitly
+
+Only with player authorization, replace the three sample values from attach and run resume. Read the **new** generation from that response. Include workspace_id, resident_instance_id, session_epoch, generation and a unique operation_id in guard on each Lua call, modifying or unknown RPC, and F10 menu or message write. Add an exact unit name when relevant. Replace these placeholders. Never hardcode generation 2.
+
+```sh
+harness_cli --args-json '{"session_epoch":"42","generation":1,"resident_instance_id":"CURRENT"}' control resume
+harness_cli --args-json '{"scope":"group","group_name":"TestFlight","guard":{"session_epoch":"42","generation":2,"workspace_id":"HERE","resident_instance_id":"CURRENT","operation_id":"menu-001","ttl_ms":15000}}' control install
+harness_cli f10 status
+harness_cli control history
+```
+
+Check F10 → Other → DCS-Harness → Player control in the chosen group. Mute, Pause, Takeover and Stop are also available through CLI and the local panel. The F10 path requires the live event collector. Keep CLI accessible. The CLI can always request takeover without a fresh guard. Mute suppresses managed reminders. Pause suspends managed automation independently of simulator pause. Takeover or stop invalidates work, interrupts waits and revokes bindings. None can retract a submitted native operation or stop arbitrary standalone code.
+
+```sh
+harness_cli control takeover
+harness_cli control status
+harness_cli agent status
+harness_cli addons list
+harness_cli control history
+```
+
+Inspect in_flight, residuals and the effective mode. A missing response is unconfirmed. Use another local control path and re-observe. In an emergency end independent games from their local menus or reload the mission manually. The user retains the game and client processes. To resume, verify current objects, grant a fresh generation and recreate needed subscriptions or bindings. A previous grant never survives a restart. Avoid issuing another operation to diagnose an unknown write.
+
+## Wait and verify
+
+```sh
+harness_cli --args-json '{"session_epoch":"42","after_id":0,"limit":10,"wait_id":"watch-1","timeout":30}' events wait
+harness_cli --args-json '{"wait_id":"watch-1"}' events cancel
+harness_cli --args-json '{"operation_id":"launch-1","evidence_refs":["sample-83","event-98"]}' control evidence
+```
+
+Cancel from another terminal. Wait returns existing records first, then new arrivals in ledger insertion order. Keep a separate after_id per consumer and filter. A late source event can have an earlier model timestamp. Deduplicate by epoch and local record ID. Wait reasons include events, timeout, gap, disconnected, cancelled and session_changed. A cursor beyond available history requires recovery from a fresh page. A disconnected collector may have missed upstream events. The resident wait is bounded at 240 wall seconds inside the 305-second client timeout. Use [subscriptions and inbox](connected.md) for F10 and callback waits.
+
+The journal records intent before dispatch. A reply proves acceptance only. Evidence references are operator reports. Preserve the source observation. Inspect the current epoch with control history or supply a historical session_epoch explicitly. These abbreviated JSON examples illustrate separate outcomes.
+
+```jsonl
+{"ok":true,"data":{"accepted":true,"operation_id":"launch-1","effect":"unverified","checked_at":100,"evidence_refs":[]},"meta":{"source":"grpc","session_epoch":"42"}}
+{"ok":false,"error":{"code":"CAPABILITY_UNAVAILABLE","sent":false,"retry_safe":false,"message":"Install the required profile."}}
+{"ok":false,"error":{"code":"EFFECT_UNKNOWN","sent":"unknown","retry_safe":false,"details":{"operation_id":"launch-1"}}}
+```
+
+## Optional panel and service exit
+
+```sh
+harness_cli ui start
+harness_cli ui status
+harness_cli ui stop
+harness_cli --backend server --args-json '{"resident_instance_id":"CURRENT"}' resident shutdown
+```
+
+Open the returned 127.0.0.1 URL in the same host environment. Local authorization lasts 30 minutes. Starting again invalidates older pages. Keep runtime/v2/server.json private. API 2 accepts only the local Host. Native calls to /invoke require X-Harness-Key. Browser actions use separate same-origin, short-lived authorization. No LAN exposure or port forwarding is needed. Closing a tab or stopping UI preserves resident state. Shutdown affects every client in this workspace. Coordinate cleanup first. For foreground service use `harness_cli --port 0 serve` and Ctrl+C after cleanup.

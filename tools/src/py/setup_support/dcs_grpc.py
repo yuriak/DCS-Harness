@@ -437,7 +437,7 @@ def prepare_bindings(
     inspection: GrpcInspection,
     dry_run: bool,
 ) -> list[Diagnostic]:
-    output_dir = repository_root / "runtime" / "generated" / "grpc"
+    output_dir = repository_root / "runtime" / "v2" / "generated" / "grpc"
     proto_files = sorted(
         path.relative_to(inspection.proto_source)
         for path in inspection.proto_source.rglob("*.proto")

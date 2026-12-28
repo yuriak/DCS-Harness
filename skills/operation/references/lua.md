@@ -1,5 +1,7 @@
 # Mission Lua operations
 
+Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+
 The built-in **lua** plugin reaches the current mission Lua environment through
 DCS-gRPC CustomService.Eval. It is the escape hatch for native DCS scripting
 and mission-loaded Lua libraries that are not covered by typed RPCs.
@@ -41,8 +43,8 @@ instead of embedding a fragile command string.
 
 eval-file and load-file accept regular UTF-8 .lua files only under:
 
-- runtime/workspace/
-- runtime/plugins/lua/
+- runtime/v2/workspace/
+- runtime/v2/plugins/lua/
 
 Resolved paths must remain within those roots. Traversal, symlink escape,
 missing files, other extensions, and oversized input are rejected. Do not

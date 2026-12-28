@@ -8,7 +8,7 @@ Contract validation, not a universal mission generator and not live acceptance.
 
 Copy and adapt
 [`../assets/mission-authoring/mission_validator.py`](../assets/mission-authoring/mission_validator.py)
-beside the current authorer under `runtime/workspace/`. Call
+beside the current authorer under `runtime/v2/workspace/`. Call
 `validate_mission_structure()` with only the ground groups, aircraft groups,
 geography points, and startup resources material to the current task.
 

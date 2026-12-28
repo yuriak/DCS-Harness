@@ -23,10 +23,10 @@ class CatalogPluginTests(unittest.TestCase):
     def setUp(self):
         self.context = Context(
             repository_root=ROOT,
-            environment_path=ROOT / "config" / "environment.yaml",
+            environment_path=ROOT / "runtime" / "v2" / "environment.yaml",
             environment={},
-            runtime_root=ROOT / "runtime",
-            generated_root=ROOT / "runtime" / "generated",
+            runtime_root=ROOT / "runtime" / "v2",
+            generated_root=ROOT / "runtime" / "v2" / "generated",
         )
 
     def test_status_fast_report_and_plugin_contract(self):

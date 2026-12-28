@@ -36,7 +36,7 @@ class Context:
     @classmethod
     def load(cls, repository_root: Path) -> "Context":
         repository_root = repository_root.resolve()
-        environment_path = repository_root / "config" / "environment.yaml"
+        environment_path = repository_root / "runtime" / "v2" / "environment.yaml"
         environment: dict[str, Any] = {}
         if environment_path.is_file():
             try:
@@ -60,8 +60,8 @@ class Context:
             repository_root=repository_root,
             environment_path=environment_path,
             environment=environment,
-            runtime_root=repository_root / "runtime",
-            generated_root=repository_root / "runtime" / "generated",
+            runtime_root=repository_root / "runtime" / "v2",
+            generated_root=repository_root / "runtime" / "v2" / "generated",
         )
 
     @property

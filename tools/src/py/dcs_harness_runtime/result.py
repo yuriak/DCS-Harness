@@ -20,6 +20,14 @@ class ErrorCode(str, Enum):
     GRPC_CONNECTION_FAILED = "GRPC_CONNECTION_FAILED"
     GRPC_CALL_FAILED = "GRPC_CALL_FAILED"
     LUA_EXECUTION_FAILED = "LUA_EXECUTION_FAILED"
+    ADDON_INCOMPATIBLE = "ADDON_INCOMPATIBLE"
+    RESOURCE_BUSY = "RESOURCE_BUSY"
+    TRUST_REQUIRED = "TRUST_REQUIRED"
+    WRITE_REVOKED = "WRITE_REVOKED"
+    STALE_SESSION = "STALE_SESSION"
+    STALE_BINDING = "STALE_BINDING"
+    EXPIRED = "EXPIRED"
+    EFFECT_UNKNOWN = "EFFECT_UNKNOWN"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
@@ -46,7 +54,16 @@ class ErrorInfo:
     details: Mapping[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        value: dict[str, Any] = {"code": self.code, "message": self.message}
+        info = self.details or {}
+        value: dict[str, Any] = {
+            "code": self.code,
+            "message": self.message,
+            "sent": info.get("sent", False),
+            "retry_safe": info.get("retry_safe", False),
+            "recovery": "Inspect control history and re-observe the target."
+            if self.code == "EFFECT_UNKNOWN"
+            else "Check doctor and describe, then correct the request.",
+        }
         if self.details is not None:
             value["details"] = dict(self.details)
         return value
