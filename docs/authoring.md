@@ -14,6 +14,18 @@ Use J-11A (China), Su-27 or Su-25T (Russia), or F-16C_50 (USA). The Caucasus bas
 
 For arbitrary construction use the native pydcs API. See [worker](../tools/src/py/dcs_harness_runtime/pydcs_worker.py) for the complete call sequence. Bring a new file back with `mission record`. Read-only inspection never saves through pydcs. The object reader runs on a checked copy in a temporary directory and reports its own version and warnings. Set `readback:false` to skip this layer. The data reader accepts assignments to literal tables, comments and quoted strings. A rejected chunk remains opaque and never enters an interpreter. Keep original bytes when unknown syntax, nonfinite values or limits prevent a check.
 
+## Verify a temperature edit
+
+The default diff includes every archive change. Some editors materialize a redundant map file when saving a pydcs mission. To check this case use the following request against fresh files.
+
+```sh
+python tools/src/py/dcs_harness.py --backend direct --args-json '{"base":"first.miz","path":"cold.miz","allow":["/mission/weather/season/temperature"],"expect":{"/mission/weather/season/temperature":13},"derived_members":["theatre"],"contract":{"aircraft_groups":[{"name":"TestFlight","unit_types":{"Su-27":1},"unit_count":1}],"startup":{"resources":["first.lua","second.lua"]}}}' mission verify
+```
+
+Only `mission verify` and `mission record` accept `derived_members`. Omit it for strict comparison. The only defined rule requires a base and checks that both parsed missions name exactly the same map. A newly added regular root `theatre` file must equal that name encoded in UTF-8, byte for byte. An existing one must already agree and stay unchanged. A conflicting original, alias, deletion, BOM or trailing newline fails the rule. Both files can omit the member.
+
+Compare the single semantic change from 20 to 13, the script digests and the four offline checks. Dictionary formatting may differ. A verified addition stays in `differences` and is linked by its change ID, rule and both file digests in `derived_changes`. Only that ID leaves `unexpected`. The requested change remains the temperature alone. For a recorded artifact supply the exact same constraints, `parent_digest` and `output_digest` to repeat verification. Readback marked unknown, skipped or unavailable leaves the result unverified.
+
 ## Review one change
 
 ```sh
@@ -52,4 +64,4 @@ For the separately authorized offline campaign, copy the Addons tests/interop.ex
 runtime/v2/venv/bin/python "$ADDONS/tests/interop.py" --core "$PWD" --config /tmp/interop.local.json --output /tmp/new-interop-report
 ```
 
-The runner copies reviewed Core source and catalogs into a temporary directory and uses the CLI and the public Addon interfaces. It creates four baselines per available compiler, attempts a narrow edit and independent archive checks, and requests two DMS views. It never attaches to a DCS session. An omitted provider yields blocked entries. Exit 1 indicates a failure and 2 indicates incomplete external coverage without a recorded failure. Review the individual rows in results.json.
+The runner copies reviewed Core source and catalogs into a temporary directory and uses the CLI and the public Addon interfaces. It creates four baselines per available compiler. Each gets separate negative controls, a Sortie temperature edit, independent readback and Aigle inspection. The runner requests both DMS views and checks a synthetic recording. Run the sibling `tests/authoring_resident.py` with the same arguments and a new output directory for the trusted snapshot path. It uses a temporary loopback port, all four configured tools and simulated mission observations. Keep both reports private because their requests reference local paths. It never attaches to a DCS session. An omitted provider yields blocked entries. Exit 1 indicates a failure and 2 indicates incomplete external coverage without a recorded failure. Review the individual rows in results.json.

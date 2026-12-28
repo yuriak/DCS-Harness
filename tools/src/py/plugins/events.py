@@ -52,6 +52,9 @@ def describe() -> dict[str, Any]:
         "runtime": PLUGIN_RUNTIME,
         "autostart": PLUGIN_AUTOSTART,
         "commands": {
+            "boundary": {
+                "description": "Committed maximum event ID for the current connected session."
+            },
             "status": {"description": "Show event collector and ledger status."},
             "wait": {
                 "description": "Oldest first, after_id, session_epoch, timeout and wait_id."
@@ -130,12 +133,15 @@ def stop(context: Any, runtime: Any) -> None:
 
 
 def invoke(context: Any, command: str, args: Mapping[str, Any]) -> Any:
-    if command not in {"status", "recent", "query", "combat"}:
+    if command not in {"status", "recent", "query", "combat", "boundary"}:
         raise HarnessError(
             ErrorCode.COMMAND_NOT_FOUND,
             f"Plugin {PLUGIN_NAME!r} has no command {command!r}.",
         )
     collector, runtime = _collector(context)
+    if command == "boundary":
+        _reject_unknown(args, set())
+        return collector.boundary()
     if command == "status":
         _reject_unknown(args, set())
         value = collector.status()

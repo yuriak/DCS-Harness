@@ -171,9 +171,11 @@ def route(rt, p, c, a, request_id, meta):
             "CAPABILITY_UNAVAILABLE",
             "This operation requires the resident. Use --backend auto.",
         )
-    if p in COMMANDS and c not in COMMANDS[p].split():
+    # Legacy resident plugins own their own operations. Only shutdown is reserved.
+    builtin = p in COMMANDS and (p != "resident" or c == "shutdown")
+    if builtin and c not in COMMANDS[p].split():
         reject("COMMAND_NOT_FOUND", "Check the command list.", commands=COMMANDS[p])
-    if p in COMMANDS or p == "events" and c in {"wait", "cancel"}:
+    if builtin or p == "events" and c in {"wait", "cancel"}:
         meta.update(plugin_source="builtin", plugin_runtime=rt.mode, plugin_load="core")
         try:
             if p == "resident":

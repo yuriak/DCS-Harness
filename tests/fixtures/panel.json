@@ -1,7 +1,7 @@
 {
   "api":2,"cursor":"one","updated":1800000000,
   "delta":{
-    "session":{"mission":"Training sample","session_epoch":"42","generation":3,"mode":"paused","reachable":true,"mission_time":41.25,"paused":false,"muted":false,"resident_instance_id":"local"},
+    "session":{"mission":"Training sample","session_epoch":"42","generation":3,"mode":"paused","reachable":true,"can_resume":true,"workspace_id":"sample","mission_time":41.25,"paused":false,"muted":false,"resident_instance_id":"local"},
     "activity":[{"source":"operations","operation":"lua.eval","owner":"demo.course/one","effect":"unknown"}],
     "agent":{"mode":"Connected","pending":2,"expired":1,"bindings":[{"provider":"alpha","session_hint":"a","transport":"native_notification","state":"idle","generation":2,"binding_id":"one"},{"provider":"beta","session_hint":"b","transport":"tool_boundary","state":"busy","generation":4,"binding_id":"two"}],"deliveries":[{"source":"f10","attempt":"suppressed","reason":"muted","count":4}]},
     "addons":[{"id":"demo.course","title":"<img src=x onerror=alert(1)>","version":"1.0.0","state":"enabled","requires":["live.f10"],"owners":["demo.course/one"],"dependents":["demo.shared"],"trusted":true,"enabled":true,"digest":"placeholder"}],

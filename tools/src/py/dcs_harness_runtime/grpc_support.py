@@ -216,7 +216,9 @@ class GrpcSupport:
         if current and method.name not in READ_METHODS:
             control, guard = current
             control.preflight(guard)
-            guard["sent"] = True
+            with control.lock:
+                control.check(guard)
+                guard["sent"] = True
         try:
             response = rpc(request_message, timeout=timeout_value)
         except Exception as error:

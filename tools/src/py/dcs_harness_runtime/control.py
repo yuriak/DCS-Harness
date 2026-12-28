@@ -88,6 +88,9 @@ class Control:
         self.mode, self.generation, self.epoch = "observe", 0, None
         self.muted = False
         self.granted_epoch = None
+        self.attached = None
+        self.input_boundary = None
+        self.transition = {}
         self.player_controls = {}
         self.mission_time = None
         self.lock = threading.RLock()
@@ -125,6 +128,7 @@ class Control:
         return str(sid)
 
     def observe(self, args=None, *, attach=False):
+        requested_generation = self.generation
         with self.observe_lock:
             if args is None:
                 args = self.criteria
@@ -142,10 +146,11 @@ class Control:
                     "INVALID_ARGUMENT",
                     "Use up to twelve unit names, mist/moose libraries and an expect object.",
                 )
-            if attach:
-                self.criteria = {
-                    k: args[k] for k in ("units", "libraries", "expect") if k in args
-                }
+            if attach and self.mode == "paused":
+                reject(
+                    "WRITE_REVOKED",
+                    "Resume the original attachment or take over before attaching again.",
+                )
             try:
                 sid = self.identify()
                 values = {
@@ -204,10 +209,16 @@ class Control:
                             ).hexdigest()[:16]
                             values["marker_basis"] = "log_mirror_epoch"
                 values["units"] = {}
+                values["unit_identity"] = {}
                 for name in args.get("units", [])[:12]:
                     try:
                         unit = self.rpc("UnitService", "Get", name=name).get("unit")
                         values["units"][name] = bool(unit and unit.get("name") == name)
+                        if unit:
+                            values["unit_identity"][name] = {
+                                key: unit.get(key)
+                                for key in ("id", "name", "type", "coalition")
+                            }
                     except HarnessError:
                         values["units"][name] = False
                 if args.get("libraries"):
@@ -247,27 +258,66 @@ class Control:
                         "ready": False,
                     }
                     self.mission_time = None
-                    if self.mode == "active":
-                        self.granted_epoch = None
-                        self.invalidate("observe")
+                    self.lose_authority()
                     self.signal()
                 return self.snapshot()
             with self.lock:
                 changed = sid != self.epoch
                 if changed:
                     self.epoch = sid
-                    self.granted_epoch = None
+                    self.granted_epoch = self.attached = self.input_boundary = None
                     self.player_controls.clear()
-                    self.invalidate("observe")
-                if self.mode == "active" and not values["ready"]:
-                    self.granted_epoch = None
-                    self.invalidate("observe")
+                    self.invalidate(
+                        self.mode if self.mode in ("takeover", "stopped") else "observe"
+                    )
+                    self.runtime.connected.revoke()
+                    self.runtime.addons.rotate()
+                identity = (
+                    sid,
+                    values.get("mission"),
+                    values["unit_identity"],
+                    sorted(
+                        values["occupied_units"],
+                        key=lambda x: str(x.get("id")) + str(x.get("name")),
+                    ),
+                )
+                if attach and requested_generation == self.generation - int(changed):
+                    self.criteria = {
+                        k: args[k]
+                        for k in ("units", "libraries", "expect")
+                        if k in args
+                    }
+                    if self.mode in ("takeover", "stopped", "active") or self.attached:
+                        if self.mode == "active":
+                            self.lose_authority()
+                        else:
+                            self.invalidate("observe")
+                    self.attached = identity if values["ready"] else None
+                elif self.attached and self.attached != identity:
+                    values.update(ready=False, reason="identity_changed")
+                if not values["ready"]:
+                    self.lose_authority()
                 self.facts = values
                 self.mission_time = values.get("mission_time")
-            if changed:
-                self.runtime.connected.revoke()
-                self.runtime.addons.rotate()
             return self.snapshot()
+
+    def lose_authority(self):
+        self.attached = self.granted_epoch = None
+        if self.mode in ("active", "paused"):
+            self.invalidate("observe")
+            self.transition = {
+                "revoked": self.runtime.connected.revoke(),
+                "cleanup": self.runtime.addons.interrupt("takeover"),
+            }
+
+    def can_resume(self):
+        return bool(
+            self.mode == "paused"
+            and self.attached
+            and self.granted_epoch == self.epoch
+            and self.facts.get("ready")
+            and 0 <= time.time() - self.facts["checked_at"] <= 30
+        )
 
     def monitor(self, stop):
         while not stop.wait(2):
@@ -284,6 +334,16 @@ class Control:
                 "resident_instance_id": self.resident_instance_id,
                 "mode": self.mode,
                 "muted": self.muted,
+                "can_resume": self.can_resume(),
+                "transition": self.transition,
+                "next": (
+                    "control resume with the current workspace, resident, epoch and generation"
+                    if self.can_resume() or self.mode == "observe" and self.attached
+                    else "Use a new operation ID and guard"
+                    if self.mode == "active"
+                    else "Check control history, session attach and explicitly grant again in CLI"
+                ),
+                "scope": "Harness automation only. Sent requests, DCS simulation and independent Lua may continue.",
                 "waits": list(self.waits),
                 "in_flight": sorted(self.pending),
                 "residuals": [
@@ -345,46 +405,103 @@ class Control:
         if command == "install":
             return self.install_controls(a)
         if command == "resume":
-            current = self.identify()
             with self.lock:
-                if (
-                    not self.epoch
-                    or current != self.epoch
-                    or a.get("session_epoch") != current
-                    or a.get("generation") != self.generation
-                    or a.get("resident_instance_id") != self.resident_instance_id
-                ):
-                    reject(
-                        "STALE_SESSION",
-                        "Read session attach and confirm this resident, epoch and generation.",
+                self.confirm(a)
+                paused = self.mode == "paused"
+                grant = not paused or self.granted_epoch == self.epoch
+            # Never hold the control lock across observation, package reads or RPC.
+            self.observe()
+            with self.lock:
+                self.confirm(a)
+            addons = self.runtime.addons
+            if paused:
+                addons.verify_paused()
+                boundary = self.runtime.connected.boundary(
+                    required=any(
+                        h.menu
+                        for h in list(addons.hosts.values())
+                        if not h.revoked.is_set()
                     )
-                if self.facts and (
-                    not self.facts.get("ready")
-                    or time.time() - self.facts["checked_at"] > 30
-                ):
-                    reject(
-                        "STALE_SESSION",
-                        "Reattach and check expected live facts before resuming.",
-                    )
-                self.invalidate("active")
-                self.granted_epoch = current
-                self.muted = False
-        elif command == "mute":
-            with self.lock:
-                self.muted = a.get("muted", True) is not False
-        elif command in ("pause", "takeover", "stop"):
-            with self.lock:
-                self.invalidate(
-                    {"pause": "paused", "takeover": "takeover", "stop": "stopped"}[
-                        command
-                    ]
                 )
-            revoked = self.runtime.connected.revoke()
-            residuals = self.runtime.addons.interrupt(command)
-            return {**self.snapshot(), "revoked": revoked, "cleanup": residuals}
+            with self.lock:
+                self.confirm(a)
+                if paused:
+                    self.input_boundary = boundary
+                    self.transition = {
+                        "restored": self.runtime.connected.resume(boundary),
+                        "addons": addons.inventory(),
+                    }
+                else:
+                    self.transition = {"authorized": True, "addons": addons.inventory()}
+                self.granted_epoch = self.epoch if grant else None
+                self.invalidate("active" if grant else "observe")
+        elif command == "mute":
+            enabled = a.get("muted", True) is not False
+            generation = self.generation
+            boundary = None if enabled else self.runtime.connected.boundary()
+            with self.lock:
+                if generation != self.generation:
+                    reject(
+                        "STALE_SESSION",
+                        "Control changed while reading the mute boundary.",
+                    )
+                self.runtime.connected.mute(enabled, boundary)
+                self.muted = enabled
+                self.signal()
+        elif command in ("pause", "takeover", "stop"):
+            target = {"pause": "paused", "takeover": "takeover", "stop": "stopped"}[
+                command
+            ]
+            priority = {
+                "active": 0,
+                "observe": 0,
+                "paused": 1,
+                "takeover": 2,
+                "stopped": 3,
+            }
+            with self.lock:
+                if priority[self.mode] >= priority[target]:
+                    return {**self.snapshot(), **self.transition}
+                self.invalidate(target)
+                if target == "paused":
+                    self.transition = {
+                        "preserved": self.runtime.connected.pause(),
+                        "addons": self.runtime.addons.pause(),
+                    }
+                else:
+                    self.granted_epoch = self.attached = None
+                    self.transition = {
+                        "revoked": self.runtime.connected.revoke(),
+                        "cleanup": self.runtime.addons.interrupt(command),
+                    }
+                result = self.transition
+            if command == "stop":
+                result["cleanup"]["owners"] = self.runtime.addons.finish_stop()
+            return {**self.snapshot(), **result}
         else:
             reject("COMMAND_NOT_FOUND", "Unknown control command.")
         return self.snapshot()
+
+    def confirm(self, a):
+        if (
+            self.mode not in ("paused", "observe")
+            or not self.attached
+            or any(
+                a.get(k) != v
+                for k, v in (
+                    ("session_epoch", self.epoch),
+                    ("generation", self.generation),
+                    ("workspace_id", self.workspace_id),
+                    ("resident_instance_id", self.resident_instance_id),
+                )
+            )
+            or not self.facts.get("ready")
+            or not 0 <= time.time() - self.facts["checked_at"] <= 30
+        ):
+            reject(
+                "STALE_SESSION",
+                "Check session status and original requirements. Attach again before issuing a new CLI grant.",
+            )
 
     def install_controls(self, a):
         scope = {k: a[k] for k in ("scope", "group_name", "coalition") if k in a}

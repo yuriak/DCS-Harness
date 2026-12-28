@@ -4,12 +4,17 @@ import argparse
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf8"))[
+    "project"
+]["version"]
 SUITES = {
     "offline": (
         "A01–08 A10 A11 A14–17 A20",
@@ -34,7 +39,7 @@ def main():
     parser.add_argument(
         "--config", type=Path, help="Opt into real offline tool execution for A19"
     )
-    parser.add_argument("--candidate", default="2.0.0rc1")
+    parser.add_argument("--candidate", default=VERSION)
     parser.add_argument("--output", type=Path, help="New evidence folder")
     parser.add_argument(
         "--list",
@@ -67,7 +72,7 @@ def main():
         (ROOT / "tools/upstream.json").read_text(encoding="utf8")
     )
     if "offline" in selected:
-        report["static_version"] = "2.0.0rc1"
+        report["static_version"] = VERSION
 
     def record(name, status, **extra):
         report["results"].append({"name": name, "status": status, **extra})
@@ -83,24 +88,49 @@ def main():
                 code = subprocess.run(
                     cmd,
                     cwd=ROOT,
+                    check=False,
                     env=env,
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     timeout=1200,
                 ).returncode
-            status = (
-                "blocked" if code == 2 and name == "A19" else "fail" if code else "pass"
-            )
-            if not code and name != "A19":
-                log = path.read_text(encoding="utf8", errors="replace")
-                if "Ran 0 tests" in log:
+            status = "fail" if code else "pass"
+            counts = {}
+            if name == "A19":
+                # argparse also exits with 2. Only an actual result file can establish missing prerequisites.
+                try:
+                    rows = json.loads(
+                        (out / "A19/results.json").read_text(encoding="utf8")
+                    )["results"]
+                    states = [row["status"] for row in rows]
+                    counts = {"cases": len(rows), "blocked": states.count("blocked")}
+                    if (
+                        code == 2
+                        and "blocked" in states
+                        and not set(states) - {"pass", "blocked"}
+                    ):
+                        status = "blocked"
+                    if not rows or not code and set(states) != {"pass"}:
+                        status = "fail"
+                except (OSError, KeyError, TypeError, ValueError):
                     status = "fail"
-                elif "skipped=" in log:
+            elif not name.startswith("catalog-"):
+                log = path.read_text(encoding="utf8", errors="replace")
+                found = re.search(r"^Ran (\d+) tests? in ", log, re.MULTILINE)
+                skipped = re.search(r"skipped=(\d+)", log)
+                counts = {
+                    "cases": int(found[1]) if found else 0,
+                    "skipped": int(skipped[1]) if skipped else 0,
+                }
+                if not counts["cases"]:
+                    status = "fail"
+                elif not code and skipped:
                     status = "blocked"
             record(
                 name,
                 status,
                 exit=code,
+                **counts,
                 elapsed_ms=round(1000 * (time.monotonic() - start)),
                 evidence=path.name,
             )
@@ -161,6 +191,21 @@ def main():
                     "test_distribution.py",
                 ],
                 {**os.environ, "DCS_REVIEWED_ADDONS": str(tree)},
+            )
+            run(
+                "connected-native",
+                [
+                    python,
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-v",
+                    "-s",
+                    "tests",
+                    "-p",
+                    "test_connected_native.py",
+                ],
+                {**os.environ, "DCS_REVIEWED_ADDONS": str(tree), "DCS_QA_TRACE": "1"},
             )
     if "interop" in selected:
         if (

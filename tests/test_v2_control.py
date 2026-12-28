@@ -12,10 +12,10 @@ from unittest.mock import Mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/src/py"))
 
-from dcs_harness_runtime.resident import CapabilityRuntime
-from dcs_harness_runtime.result import HarnessError, ResultEnvelope
 from dcs_harness_runtime.control import ticket
 from dcs_harness_runtime.local_lock import acquire
+from dcs_harness_runtime.resident import CapabilityRuntime
+from dcs_harness_runtime.result import HarnessError, ResultEnvelope
 
 
 class RuntimeCase(unittest.TestCase):
@@ -29,7 +29,13 @@ class RuntimeCase(unittest.TestCase):
         self.control.identify = lambda: "42"
         self.control.epoch = "42"
         self.control.monitor = lambda stop: None
-        self.control.rpc = Mock(return_value={})
+        self.control.rpc = Mock(
+            side_effect=lambda service, method, **kw: {
+                "GetMissionName": {"name": "sample"},
+                "GetTime": {"time": 0},
+            }.get(method, {})
+        )
+        self.control.observe({}, attach=True)
         self.guard = {
             **self.control.command("resume", self.control.snapshot()),
             "operation_id": "op",
@@ -38,18 +44,18 @@ class RuntimeCase(unittest.TestCase):
     def make(self, name="demo.content", requires=None, code=None):
         path = self.root / name
         path.mkdir()
-        m = dict(
-            schema=1,
-            id=name,
-            title="Example",
-            version="1.0.0",
-            requires=requires or [],
-            provides=[name],
-            examples=["guide.md"],
-        )
+        m = {
+            "schema": 1,
+            "id": name,
+            "title": "Example",
+            "version": "1.0.0",
+            "requires": requires or [],
+            "provides": [name],
+            "examples": ["guide.md"],
+        }
         if code:
             m.update(
-                entrypoints=[dict(kind="runtime", api=1, file="main.py")],
+                entrypoints=[{"kind": "runtime", "api": 1, "file": "main.py"}],
                 files=["main.py"],
             )
             (path / "main.py").write_text(code)
@@ -57,8 +63,8 @@ class RuntimeCase(unittest.TestCase):
         (path / "addon.json").write_text(json.dumps(m))
         return path
 
-    def addon(self, command, **a):
-        return self.rt.addons.invoke(command, a)
+    def addon(self, action, **a):
+        return self.rt.addons.invoke(action, a)
 
     def test_legacy_workspace_stays_untouched(self):
         old = self.root / "config/environment.yaml"
@@ -240,9 +246,8 @@ def invoke(host,c,a):return host.owner
         self.assertEqual(wait()["reason"], "session_changed")
 
     def test_only_one_resident_and_repeated_cleanup(self):
-        with acquire(self.root, "claim.lock"):
-            with self.assertRaises(HarnessError):
-                acquire(self.root, "claim.lock")
+        with acquire(self.root, "claim.lock"), self.assertRaises(HarnessError):
+            acquire(self.root, "claim.lock")
         r = self.addon("link", path=self.make())
         for _ in range(100):
             self.addon("enable", id=r["id"], trust=r["digest"])
@@ -275,3 +280,84 @@ def invoke(host,c,a):return host.owner
         self.assertEqual(stale["mode"], "observe")
         with self.assertRaises(HarnessError):
             self.control.write("grpc", "call", {"guard": self.guard}, self.fail)
+
+    def test_dormant_restart_conflicts_and_rollback(self):
+        marker = self.root / "marker"
+        dormant = self.make(
+            "demo.dormant",
+            code=f"""from pathlib import Path
+Path({str(marker)!r}).touch()
+PLUGIN_API_VERSION=1
+PLUGIN_NAME="demo.dormant"
+def invoke(host,c,a):return 0
+""",
+        )
+        self.addon("inspect", path=dormant)
+        item = self.addon("import", path=dormant)
+        self.addon("plan", id=item["id"])
+        with self.assertRaises(HarnessError):
+            self.addon("import", path=dormant)
+        self.rt.close()
+        with CapabilityRuntime(self.root, mode="resident") as rt:
+            rt.dispatch("addons", "list")
+            rt.dispatch("doctor", "status")
+            self.assertFalse(marker.exists())
+            self.assertFalse(rt.addons.hosts)
+        self.assertFalse(marker.exists())
+
+    def test_partial_activation_rolls_back_dependencies_and_workers(self):
+        provider = self.make(
+            "demo.provider",
+            code="""PLUGIN_NAME='demo.provider'
+PLUGIN_API_VERSION=1
+PLUGIN_RUNTIME='resident'
+def start(host):
+    host.reserve('worker')
+    host.start_background('hold',lambda stop:stop.wait(5))
+def invoke(host,c,a):return True
+""",
+        )
+        p = self.addon("import", path=provider)
+        consumer = self.make(
+            "demo.consumer",
+            ["demo.provider"],
+            code="raise RuntimeError('probe failed')",
+        )
+        q = self.addon("import", path=consumer)
+        with self.assertRaises(RuntimeError):
+            self.addon(
+                "enable",
+                id=q["id"],
+                trust=q["digest"],
+                trust_dependencies={p["id"]: p["digest"]},
+            )
+        self.assertFalse(
+            self.rt.addons.leases or self.rt.addons.hosts or self.rt.connected.subs
+        )
+        self.assertFalse(
+            any(
+                t["alive"]
+                for t in self.rt.background.status("demo.provider/default").values()
+            )
+        )
+        self.assertFalse(any(r["enabled"] for r in self.rt.addons.records.values()))
+
+    def test_provider_conflict_missing_and_incompatible_api(self):
+        missing = self.addon(
+            "import", path=self.make("demo.missing", ["external.unknown"])
+        )
+        with self.assertRaises(HarnessError):
+            self.addon("plan", id=missing["id"])
+        pr = self.addon("import", path=self.make("demo.primary"))
+        self.addon("enable", id=pr["id"], trust=pr["digest"])
+        path = self.make("demo.secondary") / "addon.json"
+        manifest = json.loads(path.read_text())
+        path.write_text(json.dumps(dict(manifest, core_api="<2")))
+        with self.assertRaises(HarnessError):
+            self.addon("inspect", path=path.parent)
+        path.write_text(json.dumps(dict(manifest, conflicts=[pr["id"]])))
+        other = self.addon("import", path=path.parent)
+        with self.assertRaises(HarnessError):
+            self.addon("enable", id=other["id"], trust=other["digest"])
+        self.assertTrue(self.rt.addons.records[pr["id"]]["enabled"])
+        self.assertFalse(self.rt.addons.records[other["id"]]["enabled"])

@@ -233,6 +233,20 @@ class EventStore:
         finally:
             connection.close()
 
+    def high_water(self) -> int:
+        """One committed snapshot. A missing or unreadable ledger is never empty."""
+        uri = self.path.resolve().as_uri() + "?mode=ro"
+        try:
+            with closing(sqlite3.connect(uri, uri=True, timeout=0.2)) as connection:
+                return connection.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM events"
+                ).fetchone()[0]
+        except sqlite3.Error as exc:
+            raise HarnessError(
+                ErrorCode.CAPABILITY_UNAVAILABLE,
+                "Event ledger unavailable. Retry after events status reports a connected stream.",
+            ) from exc
+
     def count(self) -> int:
         with closing(self._connect()) as connection:
             row = connection.execute("SELECT COUNT(*) FROM events").fetchone()

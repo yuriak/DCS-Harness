@@ -133,6 +133,8 @@ def safe_name(info):
         or not name.strip("/")
         or any(ord(c) < 32 for c in name)
         or mode not in (0, stat.S_IFREG, stat.S_IFDIR)
+        or (mode == stat.S_IFDIR or info.external_attr & 0x10)
+        and not info.is_dir()
         or info.flag_bits & 1
         or any(
             part in ("", ".", "..")
@@ -228,11 +230,60 @@ def open_archive(raw):
                     missing.append(f"{name}/{key} -> {rel}")
     return {
         "members": members,
+        "directories": [i.filename for i in infos if i.is_dir()],
         "tables": tables,
         "opaque": opaque,
         "missing": missing,
         "warnings": warnings[:128],
     }
+
+
+def derived_theatre(before, after, changes, parent_digest, output_digest):
+    """Account for one redundant root file, never an edit to an existing one."""
+
+    def reject(reason):
+        return [], [{"code": "THEATRE_MISMATCH", "path": "/theatre", "reason": reason}]
+
+    maps = []
+    for archive in (before, after):
+        if archive["missing"] or archive["opaque"]:
+            return reject("Incomplete archive or unreadable Lua")
+        name = archive["tables"]["mission"].get("theatre")
+        if (
+            not isinstance(name, str)
+            or not name
+            or name != name.strip()
+            or any(ord(c) < 32 or c in "/\\\ufeff" for c in name)
+        ):
+            return reject("Invalid mission.theatre")
+        maps.append(name)
+        for key in (*archive["directories"], *archive["members"]):
+            if key.split("/")[0].casefold() == "theatre" and key != "theatre":
+                return reject("Alias or directory at theatre")
+        raw = name.encode("utf-8")
+        member = archive["members"].get("theatre")
+        if member is not None and member != {"bytes": len(raw), "sha256": digest(raw)}:
+            return reject("Root file differs from UTF-8 mission.theatre")
+    if maps[0] != maps[1]:
+        return reject("Mission map changed")
+    if "theatre" not in after["members"]:
+        if "theatre" in before["members"]:
+            return reject("Root file removed")
+        return [], []
+    if "theatre" in before["members"]:
+        return [], []
+    change = next(
+        d for d in changes if d["path"] == "/theatre" and d["category"] == "bytes"
+    )
+    return [
+        {
+            "rule": "theatre.utf8.v1",
+            "reason": "New root file exactly encodes unchanged mission.theatre",
+            "change_id": change["change_id"],
+            "parent_digest": parent_digest,
+            "output_digest": output_digest,
+        }
+    ], []
 
 
 def fuel(value):

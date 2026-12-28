@@ -143,6 +143,30 @@ class EventCollector:
         value["native_combat"] = native_status
         return value
 
+    def boundary(self) -> dict[str, Any]:
+        def ready():
+            native_id, _ = self.native_combat.session_store()
+            with self._lock:
+                if (
+                    self._stream != "connected"
+                    or self._store is None
+                    or not self._session_id
+                    or native_id not in (None, self._session_id)
+                ):
+                    raise HarnessError(
+                        ErrorCode.CAPABILITY_UNAVAILABLE,
+                        "Wait for events status to show a connected, consistent session.",
+                    )
+                return self._session_id, self._store
+
+        session, store = ready()
+        high = store.high_water()
+        if ready() != (session, store):
+            raise HarnessError(
+                ErrorCode.STALE_SESSION, "Event source changed. Retry after attach."
+            )
+        return {"session_id": session, "after_id": high}
+
     def current_store(self) -> EventStore:
         with self._lock:
             grpc_session_id = self._session_id

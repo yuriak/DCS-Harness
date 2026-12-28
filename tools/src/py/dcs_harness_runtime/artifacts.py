@@ -17,6 +17,7 @@ from .aircraft_catalog import AircraftCatalogRegistry
 from .miz_data import (
     MAX_BYTES,
     canonical,
+    derived_theatre,
     differences,
     digest,
     open_archive,
@@ -248,6 +249,15 @@ def startup_comparison(archive, contract):
 
 
 def verify(runtime, command, args):
+    policies = args.get("derived_members", [])
+    if "derived_members" in args and (
+        command not in ("verify", "record")
+        or policies not in ([], ["theatre"])
+        or (policies and not args.get("base"))
+    ):
+        raise ValueError(
+            "Use derived_members [] or ['theatre'] on verify/record with a base"
+        )
     path = Path(args["output"] if command == "create" else args["path"]).absolute()
     if args.get("base") and Path(args["base"]).suffix.lower() != ".miz":
         raise ValueError("A .miz base path is required")
@@ -310,6 +320,12 @@ def verify(runtime, command, args):
         )
     pending = set(expect)
     violations = startup_comparison(archive, contract)
+    derived = []
+    if "theatre" in policies:
+        derived, errors = derived_theatre(
+            previous, archive, differences_list, parent_sha, sha
+        )
+        violations.extend(errors)
     for name, table in archive["tables"].items():
         for parts, value in walk(table, (name,)):
             if not pending:
@@ -347,14 +363,16 @@ def verify(runtime, command, args):
             {"change": row.copy(), "reason": args["reason"], "at": time.time()}
         )
     waived = {w["change"]["change_id"] for w in waivers}
+    accounted = {d["change_id"] for d in derived}
     unexpected = [
         d["change_id"]
         for d in differences_list
         if d["path"] not in allow
         and d["category"] != "format"
         and d["change_id"] not in waived
+        and d["change_id"] not in accounted
     ]
-    specified = bool(expect or contract or "allow" in args or waivers)
+    specified = bool(expect or contract or "allow" in args or waivers or policies)
     status = "skipped"
     if specified:
         status = "fail" if unexpected or violations else "pass"
@@ -385,6 +403,8 @@ def verify(runtime, command, args):
         tool="pydcs" if generated else args.get("tool", "harness"),
         version=objects.get("version") if generated else args.get("version", "2.0"),
         changes_requested=allow,
+        derived_members=policies,
+        derived_changes=derived,
         invariants={"expect": expect, "contract": contract},
         differences=differences_list,
         unexpected=unexpected,

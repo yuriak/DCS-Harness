@@ -123,6 +123,7 @@ class F10Runtime:
         self._registrations: dict[str, F10Registration] = {}
         self._pending_inputs: list[dict[str, Any]] = []
         self._input_cursor = 0
+        self._dropped_through = 0
         self._input_monitor = "starting"
         self._input_polls = 0
         self._ignored_inputs = 0
@@ -441,6 +442,24 @@ class F10Runtime:
                 )
             ]
 
+    def input_window(self):
+        """Bounded chronological snapshot. IDs between selections include unrelated events."""
+        with self._lock:
+            return {
+                "session_id": self._session_id,
+                "scanned": self._input_cursor,
+                "dropped_through": self._dropped_through,
+                "inputs": [row.copy() for row in self._pending_inputs],
+            }
+
+    def input_status(self, session_id: str, input_id: str) -> str:
+        with self._lock:
+            if self._session_id == session_id:
+                for row in reversed(self._pending_inputs):
+                    if row["input_id"] == input_id:
+                        return "acknowledged" if row["acknowledged"] else "pending"
+        return "outside_retention"
+
     def recent_inputs(
         self,
         *,
@@ -582,6 +601,7 @@ class F10Runtime:
                 self._registrations.clear()
                 self._pending_inputs.clear()
                 self._input_cursor = 0
+                self._dropped_through = 0
                 self._input_monitor = "starting"
                 self._input_polls = 0
                 self._ignored_inputs = 0
@@ -758,7 +778,7 @@ class F10Runtime:
             ):
                 return
             if len(self._pending_inputs) >= MAX_RECENT_INPUTS:
-                self._pending_inputs.pop(0)
+                self._dropped_through = self._pending_inputs.pop(0)["event_id"]
                 self._input_overflows += 1
             self._pending_inputs.append(selection)
             self._latest_input_mission_time = selection["mission_time"]

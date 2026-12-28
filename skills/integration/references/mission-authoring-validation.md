@@ -97,3 +97,14 @@ usable, an escort follows, or an RTB completes. Preserve the report with the
 task-local Mission Contract, then use current-session live preflight and the
 acceptance procedures in [persistent air tasks](persistent-air-tasks.md).
 
+
+## Temperature-only copies
+
+Compare the immutable source and fresh output first with `mission diff`.
+Keep temperature as the only requested path. If the editor added a root
+`theatre` member, see [independent verification](../../../docs/authoring.md#verify-a-temperature-edit).
+Use `derived_members: ["theatre"]` on verify and record with identical checks.
+Match the rule's change ID and both digests, and check the actual temperature,
+Player, payload, startup order and object readback. A strict diff retains the
+member, including the exact UTF-8 byte digest. A failed final registration
+leaves the published copy unverified. Choose a fresh name before retrying.

@@ -4,7 +4,7 @@
 
 ![DCS-Harness banner](assets/dcs-harness-banner.png)
 
-Use a coding agent or the JSON CLI to inspect DCS World missions, compare edits, observe a running flight and coordinate optional extensions. The player chooses the scenario and retains control. Core works offline without an account, a browser, official content or an installed game. This candidate awaits centralized verification. DCS-Harness is an independent community project unaffiliated with Eagle Dynamics.
+Use a coding agent or the JSON CLI to inspect DCS World missions, compare edits, observe a running flight and coordinate optional extensions. The player chooses the scenario and retains control. Core works offline without an account, a browser, official content or an installed game. This candidate still needs supervised flights and native client checks. Pause preserves valid automation for the same flight. Takeover and stop revoke it. DCS-Harness is an independent community project unaffiliated with Eagle Dynamics.
 
 ## Start offline
 

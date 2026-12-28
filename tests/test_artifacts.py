@@ -214,3 +214,153 @@ class Handoff(unittest.TestCase):
                     "pylons": {"999": store["clsid"]},
                 },
             )
+
+    def weather(self, label, inner='"Caucasus"', outer=None, **options):
+        path = self.sample(
+            label, extra="theatre=" + inner + "," + options.pop("extra", ""), **options
+        )
+        if outer is not None:
+            with zipfile.ZipFile(path, "a") as z:
+                z.writestr("theatre", outer)
+        return path
+
+    def checked(self, path, command="verify", **overrides):
+        field = "/mission/weather/season/temperature"
+        return self.check(
+            path,
+            command,
+            **{
+                "allow": [field],
+                "expect": {field: 13},
+                "derived_members": ["theatre"],
+                **overrides,
+            },
+        )
+
+    def test_exact_derived_member_and_strict_default(self):
+        import json
+
+        for i, outer in enumerate((None, b"Caucasus")):
+            self.base = self.weather(f"before{i}", outer=outer)
+            report = self.checked(self.weather(f"after{i}", temp=13, outer=outer))
+            self.assertEqual(report["checks"]["contract"], "pass")
+            self.assertEqual(report["derived_changes"], [])
+        self.base = self.weather("original2")
+        path = self.weather("result", temp=13, outer=b"Caucasus")
+        strict = self.checked(path, derived_members=[])
+        self.assertEqual(strict["checks"]["contract"], "fail")
+        row = next(d for d in strict["differences"] if d["path"] == "/theatre")
+        self.assertEqual(strict["unexpected"], [row["change_id"]])
+        report = self.checked(path)
+        self.assertEqual(report["differences"], strict["differences"])
+        self.assertEqual(report["unexpected"], [])
+        self.assertEqual(report["waivers"], [])
+        (derived,) = report["derived_changes"]
+        for key in ("parent_digest", "output_digest"):
+            self.assertEqual(report[key], derived[key])
+        self.assertEqual(derived["change_id"], row["change_id"])
+        recorded = self.checked(path, "record")
+        self.assertEqual(report["derived_changes"], recorded["derived_changes"])
+        self.assertEqual(
+            json.loads((self.root / recorded["sidecar"]).read_bytes()), recorded
+        )
+        for rules in (["other"], None, "theatre", ["theatre", "theatre"]):
+            with self.assertRaises(HarnessError):
+                self.checked(path, derived_members=rules)
+        for overrides in (
+            {"parent_digest": "stale"},
+            {"output_digest": "stale"},
+            {"base": None},
+        ):
+            with self.assertRaises(HarnessError):
+                self.checked(path, **overrides)
+        with self.assertRaises(HarnessError):
+            self.checked(path, "diff")
+        self.assertEqual(
+            self.checked(self.weather("wrong", temp=12))["checks"]["contract"], "fail"
+        )
+
+    def test_derived_member_rejects_substitution_and_aliases(self):
+        import stat
+
+        self.base = self.weather("start")
+        for i, outer in enumerate(
+            (
+                b"",
+                b"Caucasus\\n",
+                b"Caucasus\\0",
+                b"caucasus",
+                b"\\xff",
+                b" Caucasus",
+                b"\\xef\\xbb\\xbfCaucasus",
+            )
+        ):
+            result = self.checked(self.weather(f"bad{i}", temp=13, outer=outer))
+            self.assertEqual(result["checks"]["contract"], "fail")
+            self.assertFalse(result["derived_changes"])
+        for i, inner in enumerate(('""', "' '", "false", "nil", "run()", '"Nevada"')):
+            path = self.weather(f"map{i}", temp=13, inner=inner, outer=b"Nevada")
+            self.assertNotEqual(self.checked(path)["checks"]["contract"], "pass")
+        for i, (before, after) in enumerate(
+            (
+                (b"Caucasus", None),
+                (b"Caucasus", b"foo"),
+                (b"foo", b"foo"),
+                (b"foo", b"Caucasus"),
+            )
+        ):
+            self.base = self.weather(f"before{i}", outer=before)
+            self.assertEqual(
+                self.checked(self.weather(f"after{i}", temp=13, outer=after))["checks"][
+                    "contract"
+                ],
+                "fail",
+            )
+        self.base = self.weather("clean")
+        for i, name in enumerate(("THEATRE", "theatre/", "theatre/data")):
+            path = self.weather(f"alias{i}", temp=13)
+            with zipfile.ZipFile(path, "a") as z:
+                z.writestr(name, b"")
+            self.assertEqual(self.checked(path)["checks"]["contract"], "fail")
+        for i, name in enumerate(("THEATRE", "theatre", "theatre/")):
+            path = self.weather(f"collision{i}", temp=13, outer=b"Caucasus")
+            with zipfile.ZipFile(path, "a") as z:
+                if name == "theatre":
+                    with self.assertWarns(UserWarning):
+                        z.writestr(name, b"Caucasus")
+                else:
+                    z.writestr(name, b"Caucasus")
+            with self.assertRaises(HarnessError):
+                self.checked(path)
+        invalid = self.weather("fake-directory", temp=13)
+        with zipfile.ZipFile(invalid, "a") as z:
+            info = zipfile.ZipInfo("theatre")
+            info.external_attr = stat.S_IFDIR << 16
+            z.writestr(info, b"Caucasus")
+        with self.assertRaises(HarnessError):
+            self.checked(invalid)
+
+    def test_derived_member_never_covers_other_changes(self):
+        self.base = self.weather("start")
+        cases = [
+            {"aircraft": "J-11A"},
+            {"trigger": "changed"},
+            {"trigger": "second.lua; first.lua"},
+            {"fuel": "1300"},
+            {"fuel": '"1200"'},
+            {"option": "false"},
+            {"extra": "modulation=1"},
+            {"extra": "unknown={name=35,value=true}"},
+            {"version": 21},
+        ]
+        for i, change in enumerate(cases):
+            with self.subTest(change=change):
+                path = self.weather(str(i), temp=13, outer=b"Caucasus", **change)
+                report = self.checked(path)
+                self.assertEqual(report["checks"]["contract"], "fail")
+                self.assertEqual(len(report["derived_changes"]), 1)
+                (other,) = report["unexpected"]
+                row = next(d for d in report["differences"] if d["change_id"] == other)
+                self.assertNotEqual(row["path"], "/theatre")
+                if change.get("fuel") == '"1200"':
+                    self.assertEqual(row["category"], "numeric_representation")

@@ -176,6 +176,7 @@ class Panel:
                 args = {
                     k: body[k]
                     for k in (
+                        "workspace_id",
                         "generation",
                         "resident_instance_id",
                         "session_epoch",
@@ -183,11 +184,7 @@ class Panel:
                     )
                     if k in body
                 }
-                if action == "resume" and (
-                    not self.runtime.control.facts.get("reachable")
-                    or self.runtime.control.granted_epoch != self.runtime.control.epoch
-                    or self.runtime.control.mode == "observe"
-                ):
+                if action == "resume" and not self.runtime.control.can_resume():
                     return h.send_error(403)
             elif action == "disconnect":
                 p = "agent"

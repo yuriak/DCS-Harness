@@ -1,5 +1,6 @@
 """Local package index and the public, owner-bound host API."""
 
+from contextvars import ContextVar, copy_context
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ from pathlib import Path
 
 from setup_support.outputs import write_json
 from .control import online_write, reject
+from .result import HarnessError
 from .packages import MANIFEST, pack, read_tree, snapshot, validate
 
 BUILTINS = {
@@ -59,33 +61,119 @@ class Addons:
 
     def rotate(self):
         for host in list(self.hosts.values()):
+            if not host.managed:
+                continue
             host.menu = None
             host.revoked.set()
             self.runtime.background.signal_plugin(host.owner)
         for i, mod in list(self.modules.items()):
             if getattr(mod, "PLUGIN_RUNTIME", None) == "resident":
                 self.records[i]["state"] = "restart_required"
-        for owner in list(self.hosts):
-            self.residuals.pop(owner, None)
-        self.hosts.clear()
-        self.leases.clear()
-        self.shared.clear()
+        for owner, host in list(self.hosts.items()):
+            if host.revoked.is_set():
+                self.residuals.pop(owner, None)
+                self.hosts.pop(owner, None)
+                self.release(owner)
+
+    def inventory(self):
+        hosts = list(self.hosts.values())
+        return {
+            "preserved": [h.owner for h in hosts if not h.revoked.is_set()],
+            "menus": [h.owner for h in hosts if h.menu],
+            "in_flight": [h.owner for h in hosts if h.processes or h.running],
+            "leases": len(self.leases),
+            "review": dict(self.residuals),
+        }
+
+    def pause(self):
+        for host in list(self.hosts.values()):
+            if (
+                host.managed
+                and not getattr(self.modules.get(host.key), "PAUSE_SAFE", False)
+                and (
+                    host.running
+                    or host.processes
+                    or any(
+                        t["alive"]
+                        for t in self.runtime.background.status(host.owner).values()
+                    )
+                )
+            ):
+                host.revoked.set()
+                self.runtime.background.signal_plugin(host.owner)
+                self.residuals[host.owner] = "restart_required"
+        return self.inventory()
+
+    def verify_paused(self):
+        for host in list(self.hosts.values()):
+            if not host.managed or host.revoked.is_set():
+                continue
+            try:
+                self.verify(host.key)
+            except (KeyError, OSError, ValueError, HarnessError):
+                host.revoked.set()
+                self.runtime.background.signal_plugin(host.owner)
+                self.runtime.connected.revoke(host.owner)
+                self.residuals[host.owner] = "trust_changed"
 
     def interrupt(self, command):
-        pending = []
+        interrupted = []
         for host in list(self.hosts.values()):
+            if not host.managed:
+                continue
             host.revoked.set()
+            interrupted.append(host.owner)
             self.runtime.background.signal_plugin(host.owner)
-            if host.menu or host.processes:
-                pending.append(host.owner)
             self.residuals[host.owner] = (
                 "cleanup_required" if host.menu else "interrupted"
             )
         return {
-            "interrupted": list(self.hosts),
-            "review": pending,
-            "independent_lua": "Use cleanup or reload mission.",
+            "interrupted": interrupted,
+            **self.inventory(),
+            "independent_lua": "Use End challenge or reload the mission if local cleanup cannot be confirmed.",
         }
+
+    def release(self, owner):
+        for name, holders in list(self.leases.items()):
+            holders.discard(owner)
+            if not holders:
+                self.leases.pop(name, None)
+                self.shared.discard(name)
+
+    def finish_stop(self):
+        deadline = time.monotonic() + 0.25
+        results = {}
+        for host in list(self.hosts.values()):
+            owner = host.owner
+            if not host.revoked.is_set():
+                continue
+            self.runtime.background.join_plugin(
+                owner, max(0, deadline - time.monotonic())
+            )
+            if (
+                host.running
+                or host.processes
+                or any(
+                    t["alive"] for t in self.runtime.background.status(owner).values()
+                )
+            ):
+                results[owner] = "restart_required"
+            elif host.menu or host.state is not None:
+                results[owner] = "cleanup_required"
+            elif self.lock.acquire(timeout=max(0, deadline - time.monotonic())):
+                try:
+                    if self.hosts.get(owner) is host:
+                        self.release(owner)
+                        self.hosts.pop(owner)
+                        self.residuals.pop(owner, None)
+                    results[owner] = "stopped"
+                finally:
+                    self.lock.release()
+            else:
+                results[owner] = "cleanup_required"
+            if results[owner] != "stopped" and self.hosts.get(owner) is host:
+                self.residuals[owner] = results[owner]
+        return results
 
     def plan(self, key, choices=None):
         choices = choices or {}
@@ -243,24 +331,12 @@ class Addons:
         current = self.hosts.get(owner)
         if current and not current.revoked.is_set():
             return current
-        if current and (
-            current.processes
-            or current.menu
-            or current.running
-            or any(t["alive"] for t in self.runtime.background.status(owner).values())
-        ):
+        if current:
             reject(
-                "RESOURCE_BUSY",
-                "Inspect and clean interrupted instance before reuse.",
+                "WRITE_REVOKED",
+                "Clean the revoked instance explicitly before reuse.",
                 holder=owner,
             )
-        if current:
-            if self.cleanup(owner) != "disabled":
-                reject(
-                    "RESOURCE_BUSY",
-                    "Finish outstanding cleanup before reuse.",
-                    holder=owner,
-                )
         if len(self.hosts) >= 128:
             reject("RESOURCE_BUSY", "Instance limit reached.")
         host = Host(self, key, instance)
@@ -322,7 +398,7 @@ class Addons:
             raise
         return {"activated": new, "package": self.summary(key)}
 
-    def cleanup(self, owner):
+    def cleanup(self, owner, guard=None):
         host = self.hosts[owner]
         host.revoked.set()
         rt = self.runtime
@@ -341,15 +417,11 @@ class Addons:
             else:
                 cleaner = Host(self, host.key, host.instance)
                 cleaner.state, cleaner.menu = host.state, host.menu
-                if (
-                    host.epoch
-                    and host.initial_epoch == host.epoch
-                    and rt.control.mode == "active"
-                ):
-                    cleaner.guard = {
-                        **rt.control.snapshot(),
-                        "operation_id": "cleanup-" + os.urandom(6).hex(),
-                    }
+                if guard and host.initial_epoch == host.epoch:
+                    cleaner.guard = cleaner.invocation(guard)
+                if host.menu and (not cleaner.guard or rt.control.mode != "active"):
+                    self.residuals[owner] = "cleanup_required"
+                    return "cleanup_required"
                 hook = getattr(mod, "cleanup", None) or getattr(mod, "stop", None)
                 if hook:
                     hook(cleaner)
@@ -366,15 +438,12 @@ class Addons:
         if state == "disabled":
             self.residuals.pop(owner, None)
             self.hosts.pop(owner, None)
-            for name in list(self.leases):
-                self.leases[name].discard(owner)
-                if not self.leases[name]:
-                    self.leases.pop(name)
+            self.release(owner)
         else:
             self.residuals[owner] = state
         return state
 
-    def disable(self, key):
+    def disable(self, key, guard=None):
         r = self.records[key]
         deps = self.summary(key)["dependents"]
         if deps:
@@ -382,7 +451,9 @@ class Addons:
         r["enabled"] = False
         self.runtime.connected.revoke(key)
         states = {
-            o: self.cleanup(o) for o in list(self.hosts) if o.startswith(key + "/")
+            o: self.cleanup(o, guard)
+            for o in list(self.hosts)
+            if o.startswith(key + "/")
         }
         r["state"] = next((v for v in states.values() if v != "disabled"), "disabled")
         if r["state"] == "disabled":
@@ -408,15 +479,20 @@ class Addons:
                 host = self.host(key, a.get("instance", "default"))
                 if host.running:
                     reject("RESOURCE_BUSY", "Instance is busy.", holder=host.owner)
-                host.guard = dict(a.get("guard", {}))
-                host.counter = 0
-                host.guard["deadline"] = time.monotonic() + min(
-                    300, float(host.guard.get("ttl_ms", 30000)) / 1000
-                )
+                if host.managed and self.runtime.control.mode in (
+                    "takeover",
+                    "stopped",
+                ):
+                    reject(
+                        "WRITE_REVOKED",
+                        "Attach and explicitly authorize a new instance.",
+                    )
+                prior = host._invocation.set(host.invocation(a.get("guard", {})))
                 host.running = True
             try:
                 return mod.invoke(host, a["command"], dict(a.get("args", {})))
             finally:
+                host._invocation.reset(prior)
                 host.running = False
         with self.lock:
             return self.manage(c, a)
@@ -473,6 +549,7 @@ class Addons:
             self.records[key] = {
                 **record,
                 "enabled": False,
+                "state": "disabled",
                 "source": str(source),
                 "linked": c == "link",
             }
@@ -493,9 +570,11 @@ class Addons:
         if c == "enable":
             return self.enable(key, a)
         if c == "disable":
-            return self.disable(key)
+            return self.disable(key, a.get("guard"))
         if c == "cleanup":
-            state = self.cleanup(key + "/" + a.get("instance", "default"))
+            state = self.cleanup(
+                key + "/" + a.get("instance", "default"), a.get("guard")
+            )
             if (
                 state == "disabled"
                 and not self.records[key]["enabled"]
@@ -569,12 +648,66 @@ class Host:
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.revoked = threading.Event()
         self.menu = None
-        self.guard = {}
+        self._invocation = ContextVar("invocation", default=None)
+        effects = registry.records[key]["manifest"].get("effects", [])
+        self.managed = bool(
+            set(effects)
+            & {
+                "mission.write",
+                "radio.write",
+                "f10.write",
+                "process.restart",
+                "profile.write",
+            }
+            or getattr(registry.modules.get(key), "PLUGIN_RUNTIME", None) == "resident"
+        )
         self.initial_epoch = self.epoch
-        self.counter = 0
         self.running = False
         self.state = None
         self.processes = set()
+
+    def invocation(self, original):
+        guard = dict(original)
+        deadline = time.monotonic() + min(300, float(guard.get("ttl_ms", 30000)) / 1000)
+        if "expires_at" in guard:
+            deadline = min(
+                deadline, time.monotonic() + float(guard["expires_at"]) - time.time()
+            )
+        guard["deadline"] = min(deadline, guard.get("deadline", deadline))
+        guard["_generation"] = guard.get("generation", self.generation)
+        guard["_sequence"] = 0
+        return guard
+
+    @property
+    def guard(self):
+        value = self._invocation.get()
+        return value if value is not None else {}
+
+    @guard.setter
+    def guard(self, value):
+        self._invocation.set(value)
+
+    @property
+    def paused(self):
+        return self.runtime.control.mode == "paused"
+
+    @property
+    def generation(self):
+        return self.runtime.control.generation
+
+    @property
+    def input_boundary(self):
+        return self.runtime.control.input_boundary
+
+    def require_active(self):
+        guard = self.guard
+        if (
+            self.revoked.is_set()
+            or not guard.get("operation_id")
+            or not guard.get("parent_valid", lambda: True)()
+        ):
+            reject("WRITE_REVOKED", "Supply a fresh guard for this operation.")
+        self.runtime.control.check(guard)
 
     @property
     def epoch(self):
@@ -585,10 +718,22 @@ class Host:
         return self.runtime.control.muted or self.revoked.is_set()
 
     def start_background(self, name, target):
-        return self.runtime.background.start(self.owner, name, target)
+        with self.runtime.control.lock:
+            if (
+                self.revoked.is_set()
+                or self.managed
+                and self.runtime.control.mode in ("paused", "takeover", "stopped")
+            ):
+                reject("WRITE_REVOKED", "Worker start revoked.")
+            context = copy_context()
+            return self.runtime.background.start(
+                self.owner, name, lambda stop: context.run(target, stop)
+            )
 
     def reserve(self, name, shared=False):
         with self.registry.lock:
+            if self.revoked.is_set():
+                reject("WRITE_REVOKED", "Owner revoked.")
             holders = self.registry.leases.setdefault(name, set())
             if holders - {self.owner} and (
                 not shared or name not in getattr(self.registry, "shared", set())
@@ -623,11 +768,17 @@ class Host:
             reject("WRITE_REVOKED", "Not a public SDK operation.")
         a = dict(args)
         if plugin == "subscriptions":
+            self.managed = True
             a["owner"] = self.owner
+            if command == "emit":
+                a.setdefault(
+                    "control_generation", self.guard.get("_generation", self.generation)
+                )
         if plugin == "addons":
+            parent = self.guard.get("parent_valid", lambda: True)
             a["guard"] = {
                 **self.guard,
-                "parent_valid": lambda: not self.revoked.is_set(),
+                "parent_valid": lambda: not self.revoked.is_set() and parent(),
             }
         prefix = self.owner.replace("/", ":") + ":"
         fields = (
@@ -700,8 +851,10 @@ class Host:
 
     def _dispatch(self, plugin, command, a):
         if online_write(plugin, command, a):
-            self.counter += 1
-            base = self.guard.get("operation_id")
+            self.managed = True
+            guard = self.guard
+            guard["_sequence"] = guard.get("_sequence", 0) + 1
+            base = guard.get("operation_id")
             if not base:
                 reject("WRITE_REVOKED", "Supply a current guard with an operation ID.")
             a["guard"] = {
@@ -709,10 +862,10 @@ class Host:
                 "owner": self.owner,
                 "valid": lambda: (
                     not self.revoked.is_set()
-                    and self.guard.get("parent_valid", lambda: True)()
+                    and guard.get("parent_valid", lambda: True)()
                 ),
                 "operation_id": hashlib.sha256(
-                    f"{base}/{self.owner}/{self.counter}".encode()
+                    f"{base}/{self.owner}/{guard['_sequence']}".encode()
                 ).hexdigest(),
             }
         result = self.runtime.dispatch(plugin, command, a)
@@ -722,7 +875,7 @@ class Host:
             )
         return result.data
 
-    def run(self, argv, cwd, timeout=30, env=None):
+    def run(self, argv, cwd, timeout=30, env=None, *, managed=False):
         if (
             not isinstance(argv, (list, tuple))
             or not argv
@@ -749,23 +902,19 @@ class Host:
                 "HOME",
             }
         }
-        if self.revoked.is_set() or self.runtime.control.mode in {
-            "paused",
-            "takeover",
-            "stopped",
-        }:
-            reject("WRITE_REVOKED", "Resume or restart before invoking external tools.")
+        if managed:
+            self.managed = True
+            self.require_active()
         with (
             self.registry.process_slots,
             tempfile.TemporaryFile() as out,
             tempfile.TemporaryFile() as err,
         ):
-            if self.revoked.is_set() or self.runtime.control.mode in {
-                "paused",
-                "takeover",
-                "stopped",
-            }:
+            if self.revoked.is_set():
                 reject("WRITE_REVOKED", "Process revoked before spawn.")
+            if managed:
+                self.runtime.control.preflight(self.guard)
+                self.require_active()
             try:
                 child = subprocess.Popen(
                     argv,

@@ -30,11 +30,30 @@ F10 acknowledgements belong to the menu owner, separately from inbox receipts.
 
 ## Five trigger recipes
 
+New `events` and `f10` subscriptions start at the committed maximum event ID
+H returned by `events boundary` for the attached session. The first example starts
+now. The next explicitly requests the historical range (32,H]. Use
+`"cursor":{"after_id":0}` to include history from the beginning. The returned
+`replay` describes a read-only range, with no claims, reminders or actions.
+Page `events query` with `{"ascending":true,"after_id":32,"limit":100}`, advancing
+after_id to the last ID seen and stopping at through_id. Check the session on
+every page. F10 history consists of the original command events. The historical
+menu registration and its acknowledgement may no longer be available.
+
+Inspect `live_after_id`, `effective_at`, `cursor`, `gap` and `suppressed` in
+`subscriptions list`. A cursor ahead of H is rejected. Wait for a connected,
+consistent `events status` before retrying an unavailable boundary. An identical
+add reuses the active instance. Removing and recreating it, pairing again or
+restarting establishes a new instance and boundary. A transient stream outage
+retains the existing scan cursor. Global event IDs can skip between menu clicks.
+An eviction beyond the cursor reports a gap and an unknown missing count.
+
 Each line is one argument object for `subscriptions add`. Supply an actual
 owner and epoch. A game.director instance must have installed its menu first.
 The F10 filter is local to that owner. Hardware group IDs can use scope_id.
 
 ~~~jsonl
+{"owner":"practice.lesson/r1","session_epoch":"42","source":"events","filter":{"event_type":"hit"}}
 {"owner":"practice.lesson/r1","session_epoch":"42","source":"events","filter":{"event_type":["hit","kill"],"since":120,"min_id":33},"cursor":{"after_id":32}}
 {"owner":"game.director/default","session_epoch":"42","source":"f10","filter":{"scope":"group","interaction_id":"intent","action":"invite"}}
 {"owner":"training.timer/default","session_epoch":"42","source":"emit","filter":{"action":"finish"}}
@@ -88,7 +107,7 @@ available for replay with the transport fixture and no client credentials.
 ~~~jsonl
 {"command":"subscriptions add","args":{"owner":"game.director/default","session_epoch":"42","source":"f10","filter":{"action":"invite"},"binding_id":"b7","generation":3,"delivery":{"busy":"immediate","idle":"wake","ttl_ms":15000}}}
 {"source":"f10","input_id":"42:127","action":"game.director:default:invite"}
-{"delivery_id":"d93","method":"native_steer","attempt":"accepted","turn_id":"T"}
+{"delivery_id":"d93","method":"native_steer","attempt":"accepted","attempts":[{"method":"native_steer","outcome":"accepted","sent":true}]}
 {"command":"inbox claim","args":{"binding_id":"b7","generation":3,"session_epoch":"42","delivery_id":"d93"}}
 {"command":"session attach","args":{}}
 {"command":"inbox ack","args":{"binding_id":"b7","generation":3,"delivery_id":"d93","lease_generation":1,"receipt":"human"}}
@@ -96,8 +115,14 @@ available for replay with the transport fixture and no client credentials.
 {"error":{"code":"WRITE_REVOKED"}}
 ~~~
 
-If the thread changes between observation and submission, leave the batch
-for manual pickup. A timeout after submission remains unknown. Check the
+Codex can switch once from steer to start within one reservation when the
+original turn is verifiably the latest completed turn on the same idle main
+thread. The steer must be unsent or explicitly refused as having no active
+turn. Both immediate and wake must be authorized. A new turn, approval,
+uncertain response or identity change prevents this switch. The client may
+change state after the last check. Read `inbox list` and its per-attempt
+receipts before claiming a missed notification. A timeout after submission
+remains unknown. Check the
 transport evidence and reread the world before considering a new action.
 `subscriptions pause/resume/remove` accept session_epoch plus subscription_id
 or owner. `agent disconnect` takes binding_id and generation. A takeover or
@@ -106,6 +131,26 @@ subscriptions. Historical batches remain available with `inbox list`. A restart 
 last pending or claimed state with `history_only=true`. A fresh pairing cannot
 consume these old leases. Review their source references, then choose the new
 after_id explicitly. A pre-restart submission without a receipt stays unknown.
+
+## Pause and freshness
+
+`control mute` suppresses managed reminders while manual claims remain available.
+Unmuting never drains a backlog. `control pause` cancels waits and pending grants
+and keeps valid pairings, subscriptions and factual observation. Existing claims
+may be acknowledged for bookkeeping only. Resume requires the current control
+identity and a fresh observation. It restores a still-valid observer as an
+observer, skips old input through the new boundary and preserves mute. Review
+`reconnect` and pair expired or changed bridges again. A due timer during pause
+is historical. The simulator and independent Lua may keep running. Takeover
+and stop revoke the bindings. Never reuse earlier control guards.
+
+The default TTL is 15 seconds from the source's timezone-aware `received_at`.
+Invalid, future or expired timestamps leave diagnostic counts. Remaining life
+uses the resident monotonic clock after ingestion. Each F10 selection has its
+own batch and is checked by exact input ID before delivery and claim. A menu
+ack prevents subsequent use, independently of Inbox ack. Inspect the original
+input and current world again before acting. Emit uses its local issue time.
+Timers use the chosen trigger clock, then begin their notification TTL.
 
 ## Defaults and evidence
 

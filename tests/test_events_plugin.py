@@ -178,6 +178,25 @@ def ready_context(root: Path, channel: FakeMissionChannel) -> Context:
 
 
 class EventStoreTests(unittest.TestCase):
+    def test_high_water_is_a_committed_maximum(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = EventStore(Path(root) / "ledger.sqlite")
+            with self.assertRaises(HarnessError):
+                store.high_water()
+            self.assertFalse(store.path.exists())
+            store.initialize()
+            self.assertEqual(store.high_water(), 0)
+            with store.writer() as writer:
+                db = writer.connection
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    "INSERT INTO events (id,received_at,event_type,payload_json) VALUES (100,'now','hit','{}')"
+                )
+                self.assertEqual(store.high_water(), 0)
+                db.commit()
+                self.assertEqual(store.high_water(), 100)
+                self.assertEqual(store.count(), 1)
+
     def test_persistence_filters_and_bounded_validation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "events.sqlite"
@@ -456,6 +475,7 @@ class EventsPluginIntegrationTests(unittest.TestCase):
             self.assertTrue(result.ok)
             self.assertEqual(result.data["collector"], "running")
             self.assertEqual(result.data["stream"], "disconnected")
+            self.assertFalse(runtime.dispatch("events", "boundary", {}).ok)
             self.assertIsNotNone(result.data["last_error"])
             self.assertIsNone(result.data["store_path"])
             self.assertEqual(result.data["ignored_events"], 0)
@@ -493,6 +513,10 @@ class EventsPluginIntegrationTests(unittest.TestCase):
             self.assertTrue(status.ok)
             self.assertEqual(status.data["stored_events"], 1)
             self.assertEqual(status.data["session_id"], "77")
+            self.assertEqual(
+                runtime.dispatch("events", "boundary", {}).data,
+                {"session_id": "77", "after_id": 1},
+            )
             self.assertTrue(status.data["store_path"].endswith("_77.sqlite"))
             self.assertEqual(recent.data["events"][0]["event_type"], "mission_start")
             self.assertEqual(query.data["count"], 1)

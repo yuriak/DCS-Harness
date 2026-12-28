@@ -601,7 +601,12 @@ def uses_socks_proxy() -> bool:
 def ensure_pip_socks_support(
     python_executable: Path, bootstrap_dir: Path
 ) -> CheckResult | None:
-    if not uses_socks_proxy():
+    if not uses_socks_proxy() or os.environ.get("PIP_NO_INDEX", "").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
         return None
 
     import_check = subprocess.run(
@@ -850,6 +855,20 @@ def prepare_runtime(
         return results
 
     print("Installing DCS-Harness dependencies into runtime/v2/venv ...", flush=True)
+    pip_env = os.environ.copy()
+    if proxy_result:
+        # pip 26.3.1 forwards proxy_ssl_context to SOCKS pools that cannot
+        # accept it. Keep TLS verification, use pip's bundled CA store for
+        # this install only, and respect an explicit installer configuration.
+        version = subprocess.run(
+            [str(python_executable), "-c", "import pip; print(pip.__version__)"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if version.stdout.strip() == "26.3.1":
+            pip_env.setdefault("PIP_USE_DEPRECATED", "legacy-certs")
+
     completed = subprocess.run(
         [
             str(python_executable),
@@ -866,6 +885,7 @@ def prepare_runtime(
                 else []
             ),
         ],
+        env=pip_env,
         check=False,
     )
     if completed.returncode != 0:

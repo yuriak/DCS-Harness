@@ -14,10 +14,10 @@ Attach reads the session twice around live observations. An optional request suc
 
 ## Grant control explicitly
 
-Only with player authorization, replace the three sample values from attach and run resume. Read the **new** generation from that response. Include workspace_id, resident_instance_id, session_epoch, generation and a unique operation_id in guard on each Lua call, modifying or unknown RPC, and F10 menu or message write. Add an exact unit name when relevant. Replace these placeholders. Never hardcode generation 2.
+Only with player authorization, replace the four sample values from attach and run resume. Read the **new** generation from that response. Include workspace_id, resident_instance_id, session_epoch, generation and a unique operation_id in guard on each Lua call, modifying or unknown RPC, and F10 menu or message write. Add an exact unit name when relevant. Replace these placeholders. Never hardcode generation 2.
 
 ```sh
-harness_cli --args-json '{"session_epoch":"42","generation":1,"resident_instance_id":"CURRENT"}' control resume
+harness_cli --args-json '{"session_epoch":"42","generation":1,"workspace_id":"HERE","resident_instance_id":"CURRENT"}' control resume
 harness_cli --args-json '{"scope":"group","group_name":"TestFlight","guard":{"session_epoch":"42","generation":2,"workspace_id":"HERE","resident_instance_id":"CURRENT","operation_id":"menu-001","ttl_ms":15000}}' control install
 harness_cli f10 status
 harness_cli control history
@@ -33,7 +33,15 @@ harness_cli addons list
 harness_cli control history
 ```
 
-Inspect in_flight, residuals and the effective mode. A missing response is unconfirmed. Use another local control path and re-observe. In an emergency end independent games from their local menus or reload the mission manually. The user retains the game and client processes. To resume, verify current objects, grant a fresh generation and recreate needed subscriptions or bindings. A previous grant never survives a restart. Avoid issuing another operation to diagnose an unknown write.
+Inspect in_flight, residuals and the effective mode. A missing response is unconfirmed. Use another local control path and re-observe. In an emergency end independent games from their local menus or reload the mission manually. The user retains the game and client processes. After takeover or stop, inspect the remaining owners, attach again and obtain explicit permission before granting a new generation. Review and restart each revoked instance separately. A previous grant never survives a restart. Avoid issuing another operation to diagnose an unknown write.
+
+## Pause automation · 暂停自动化
+
+`control mute` suppresses managed reminders. Pass `{"muted":false}` to unmute. Writes remain possible while muted. `control pause` closes the current write generation, interrupts waits, invalidates outstanding pairing tickets and preserves eligible owners, menus, subscriptions and leases. The simulator, outstanding RPCs and independent Lua may keep running. Pairing TTLs continue. Read `control status` and `agent status` for the current state.
+
+For a soft resume, confirm the original mission, units, capabilities and four **current** identity fields from the paused state. Send them to `control resume` using the grant example. Only a previously authorized paused session can resume from the panel. A paused observer returns to observation. Check `transition.restored`, reconnect expired bindings and inspect `transition.addons.review` for owners needing cleanup or restart. Old actions, reminders and invitations are never replayed. Use the returned generation and a fresh operation ID for each new action.
+
+静音只影响提醒。暂停自动化不会暂停 DCS 模拟。暂停前授权仍有效时可从当前页面继续，或由 CLI 使用最新四项身份字段恢复。不要重用旧页面、旧邀请、旧操作号或旧 guard。接管或停止后先查历史与残留。局内清理需要玩家另行授权。独立计时脚本可由玩家选择 End challenge，必要时重载任务。
 
 ## Wait and verify
 

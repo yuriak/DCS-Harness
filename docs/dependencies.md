@@ -15,3 +15,7 @@ The direct Python requirements come from PyPI. [pyproject.toml](../pyproject.tom
 | setuptools | 80.9.0 | Live or development, keep the packaging interfaces used by this generator | MIT |
 
 The isolated runtime can also bootstrap PySocks 1.7.1 for a configured SOCKS proxy. The live server's own installation is player-managed. Bindings may use the selected installation's proto files when available. Inspect the generated manifest and setup diagnostics for the actual source. Keep external compilers, Node, dcsctl, DMS and native accounts separate. Resolve each provider's license and dependencies from its package and source before installation. Do not redistribute third-party code or voice models based solely on this inventory.
+
+## Local installer notes
+
+For a prepared wheel directory, set `PIP_NO_INDEX=1` and `PIP_FIND_LINKS` to the directory. Setup skips network proxy bootstrapping in this mode. For pip 26.3.1 with SOCKS, the install subprocess uses pip’s bundled certificate store to avoid an incompatible proxy pool argument. Certificate verification stays enabled. An explicit PIP_USE_DEPRECATED setting takes precedence.

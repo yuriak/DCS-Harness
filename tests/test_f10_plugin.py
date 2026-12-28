@@ -53,6 +53,31 @@ def runtime_state(
 
 
 class F10RuntimeTests(unittest.TestCase):
+    def test_retention_tracks_actual_evictions_and_ack_by_id(self):
+        session = ["101"]
+        state, _ = runtime_state(session)
+        for seq in range(1, 258):
+            state._append_input(
+                {
+                    "input_id": f"101:{seq * 3}",
+                    "event_id": seq * 3,
+                    "interaction_id": "demo",
+                    "choice_id": "yes",
+                    "mission_time": 1,
+                    "acknowledged": False,
+                },
+                "101",
+            )
+        self.assertEqual(state.input_window()["dropped_through"], 3)
+        self.assertEqual(state.input_status("101", "101:3"), "outside_retention")
+        state.acknowledge(["101:6"])
+        self.assertEqual(state.input_status("101", "101:6"), "acknowledged")
+        self.assertEqual(state.input_status("101", "101:9"), "pending")
+        session[0] = "202"
+        state.poll_once()
+        self.assertEqual(state.input_window()["dropped_through"], 0)
+        self.assertEqual(state.input_status("101", "101:9"), "outside_retention")
+
     def test_lagging_old_ledger_cannot_advance_new_session_cursor(self) -> None:
         session = ["101"]
         rows = [{"id": 40, "session_id": "101"}]
