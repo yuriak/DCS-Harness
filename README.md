@@ -1,6 +1,6 @@
 # DCS-Harness 2.0 · release candidate 1
 
-[简体中文](README.zh-CN.md) · [Upgrade from 1.x](docs/migration.md) · [Authoring](docs/authoring.md) · [Addon SDK](docs/addons.md)
+[简体中文](README.zh-CN.md) · [Browse Addons](https://github.com/yuriak/DCS-Harness-Addons) · [Upgrade from 1.x](docs/migration.md) · [Authoring](docs/authoring.md) · [Addon SDK](docs/addons.md)
 
 ![DCS-Harness banner](assets/dcs-harness-banner.png)
 
@@ -49,7 +49,7 @@ Replace paths and host with player-selected values. Check reachability, epoch, m
 ## Choose the next step
 
 - [Create or adapt a mission](docs/authoring.md). Save a new candidate, inspect a separate Mission Editor final, accept individual changes and review evidence after the flight.
-- [Find and install content](docs/addons.md). Choose a local package, inspect its manifest, review its digest and enable it. Use `examples list` for indexed guides. Official content is distributed separately. Start with examples.weather-remix, game.director or training.timer.
+- [Explore DCS-Harness Addons](https://github.com/yuriak/DCS-Harness-Addons). Fly a [timed course](https://github.com/yuriak/DCS-Harness-Addons/tree/main/training.timer), coordinate a [courier flight](https://github.com/yuriak/DCS-Harness-Addons/tree/main/game.director) or try the [offline weather tutorial](https://github.com/yuriak/DCS-Harness-Addons/tree/main/examples.weather-remix). Install only the packages you choose. Use `examples list` to find enabled guides or the [Addon SDK](docs/addons.md) to build your own.
 - [Connect an Agent](skills/operation/references/connected.md). Passive waits need no bridge. Native reminders require explicit approval and the agent.codex or agent.claude package. Follow that package’s README in the player's own terminal. No model account credentials go into Core.
 - [Troubleshoot](skills/operation/SKILL.md). Use `doctor` for inventory, `doctor probe` for current observation, `agent status` for delivery evidence and `control history` for uncertain writes. Keep runtime files private. Restart the resident after installation or code changes.
 - [Develop and verify](docs/verification.md). Use independent evidence for simulator effects. Review [integration references](skills/integration/SKILL.md) and [changes](CHANGELOG.md).

@@ -1,6 +1,6 @@
 # DCS-Harness 2.0 · 第一版候选
 
-[English](README.md) · [1.x 迁移](docs/migration.md) · [任务创作与交接](docs/authoring.md) · [扩展开发](docs/addons.md)
+[English](README.md) · [浏览扩展](https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md) · [1.x 迁移](docs/migration.md) · [任务创作与交接](docs/authoring.md) · [扩展开发](docs/addons.md)
 
 ![DCS-Harness 横幅](assets/dcs-harness-banner.png)
 
@@ -49,7 +49,7 @@ python3 tools/src/py/dcs_harness.py ui stop
 ## 按需选择
 
 - [制作或修改任务](docs/authoring.md)。生成候选副本，比较 ME 另存版，逐项确认变更，飞行后整理证据。
-- [查找内容与编写扩展](docs/addons.md)。指定本地包目录，核对清单和摘要再启用。`examples list` 可列出已启用的教程。独立内容有天气改编、动态导演和计时挑战。
+- [浏览 DCS-Harness Addons](https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md)。试试[三门计时挑战](https://github.com/yuriak/DCS-Harness-Addons/tree/main/training.timer)、[港口联络](https://github.com/yuriak/DCS-Harness-Addons/tree/main/game.director)或[离线天气改编教程](https://github.com/yuriak/DCS-Harness-Addons/tree/main/examples.weather-remix)。各包可独立安装。用 `examples list` 查看已启用的教程，或参照[扩展开发指南](docs/addons.md)制作自己的扩展。
 - [连接 Agent](skills/operation/references/connected.md)。默认 Passive 可主动查询和等待。原生提醒需要玩家明确同意，并按 agent.codex 或 agent.claude 包内说明从自己的终端配对。无需向核心提交模型账号密钥。
 - [排错](skills/operation/SKILL.md)。用 `doctor` 查安装项，`doctor probe` 查现场，`agent status` 查投递，`control history` 查未知效果。保管好运行目录，安装或更新后重启驻留进程。
 - [开发与验收](docs/verification.md)。模拟器效果须独立确认。另见[集成参考](skills/integration/SKILL.md)与[更新记录](CHANGELOG.md)。
