@@ -21,6 +21,16 @@ GENERATOR_VERSION = "1"
 
 
 def _pydcs_revision() -> str:
+    if not (REPOSITORY_ROOT / "third_party/pydcs/.git").exists():
+        sys.path.insert(0, str(REPOSITORY_ROOT / "tools/src/py"))
+        from dcs_harness_runtime.sources import bundled_revision
+
+        pin = bundled_revision(REPOSITORY_ROOT, "third_party/pydcs")
+        if not pin:
+            raise ValueError(
+                "Missing or modified pydcs. Restore the distribution or initialize its submodule."
+            )
+        return pin
     completed = subprocess.run(
         ["git", "-C", str(PYDCS_ROOT), "rev-parse", "HEAD"],
         check=True,
@@ -31,8 +41,8 @@ def _pydcs_revision() -> str:
 
 
 def _generated_at() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace(
-        "+00:00", "Z"
+    return (
+        datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     )
 
 
@@ -137,7 +147,10 @@ def _aircraft_record(
     if aircraft_id != getattr(aircraft_type, "id", None):
         raise ValueError(f"aircraft map key/id mismatch for {aircraft_id!r}")
     pylon_indexes = sorted(getattr(aircraft_type, "pylons", set()))
-    if any(isinstance(index, bool) or not isinstance(index, int) or index < 1 for index in pylon_indexes):
+    if any(
+        isinstance(index, bool) or not isinstance(index, int) or index < 1
+        for index in pylon_indexes
+    ):
         raise ValueError(f"invalid pylon index for {aircraft_id}")
     pylons = [
         _pylon_record(aircraft_id, aircraft_type, index, known_stores)
@@ -192,9 +205,7 @@ def build_catalog(generated_at: str | None = None) -> dict[str, Any]:
         if not pylon["definition_available"]
     ]
     compatibility_count = sum(
-        pylon["allowed_store_count"]
-        for item in aircraft
-        for pylon in item["pylons"]
+        pylon["allowed_store_count"] for item in aircraft for pylon in item["pylons"]
     )
     return {
         "schema_version": SCHEMA_VERSION,
@@ -242,9 +253,12 @@ def build_catalog(generated_at: str | None = None) -> dict[str, Any]:
 
 
 def render_catalog(generated_at: str | None = None) -> str:
-    return json.dumps(
-        build_catalog(generated_at), ensure_ascii=False, indent=2, allow_nan=False
-    ) + "\n"
+    return (
+        json.dumps(
+            build_catalog(generated_at), ensure_ascii=False, indent=2, allow_nan=False
+        )
+        + "\n"
+    )
 
 
 def main() -> int:

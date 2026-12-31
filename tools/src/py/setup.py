@@ -32,7 +32,7 @@ from setup_support.outputs import (
 )
 
 
-SETUP_VERSION = "2.0.0rc1"
+SETUP_VERSION = "2.1.0rc1"
 MINIMUM_PYTHON = (3, 12)
 PYSOCKS_BOOTSTRAP_VERSION = "1.7.1"
 KNOWN_SUBMODULES = (
@@ -114,7 +114,9 @@ def discover_repository_root(start: Path | None = None) -> Path:
         current = current.parent
 
     for candidate in (current, *current.parents):
-        if (candidate / ".gitmodules").is_file():
+        if (candidate / ".gitmodules").is_file() or (
+            candidate / "distribution.json"
+        ).is_file():
             return candidate
 
     raise RuntimeError("Could not find repository root containing .gitmodules")
@@ -193,12 +195,29 @@ def check_submodules(
     for relative_path in required:
         path = repository_root / relative_path
         check_id = f"submodule_{Path(relative_path).name.replace('-', '_')}"
+        if (
+            not (path / ".git").exists()
+            and (repository_root / "distribution.json").exists()
+        ):
+            from dcs_harness_runtime.sources import bundled_revision
+
+            verified = bundled_revision(repository_root, relative_path)
+            results.append(
+                CheckResult(
+                    check_id,
+                    CheckStatus.OK if verified else CheckStatus.ERROR,
+                    f"{relative_path} bundle {verified or 'missing or changed. Re-extract a verified distribution.'}",
+                )
+            )
+            continue
         if not path.is_dir() or not (path / ".git").exists():
             results.append(
                 CheckResult(
                     check_id,
                     CheckStatus.ERROR,
-                    f"Missing submodule {relative_path}. Run git submodule update --init {relative_path}.",
+                    f"Missing submodule {relative_path}. Run git submodule update --init {relative_path}."
+                    if (repository_root / ".git").exists()
+                    else f"Missing {relative_path}. Extract the full distribution with distribution.json or clone with Git. Offline profile remains available.",
                 )
             )
             continue
@@ -426,7 +445,18 @@ def collect_submodule_metadata(repository_root: Path) -> dict[str, dict[str, obj
     for relative_path in KNOWN_SUBMODULES:
         path = repository_root / relative_path
         revision: str | None = None
-        if git and path.is_dir():
+        if (
+            not (path / ".git").exists()
+            and (repository_root / "distribution.json").exists()
+        ):
+            from dcs_harness_runtime.sources import metadata as read_meta
+
+            revision = (
+                read_meta(repository_root / "distribution.json")
+                .get("upstream", {})
+                .get(relative_path)
+            )
+        elif git and (path / ".git").exists():
             completed = subprocess.run(
                 [git, "-C", str(path), "rev-parse", "HEAD"],
                 check=False,
@@ -549,6 +579,7 @@ def dependency_fingerprint(repository_root: Path, profile="offline") -> str:
     digest.update(profile.encode())
     dependency_files = [
         repository_root / "pyproject.toml",
+        repository_root / "tools/src/py/harness_sdk.py",
         repository_root / "tools" / "upstream.json",
     ]
     if profile in ("author", "full", "development"):
@@ -559,14 +590,16 @@ def dependency_fingerprint(repository_root: Path, profile="offline") -> str:
     for path in dependency_files:
         digest.update(str(path.relative_to(repository_root)).encode("utf-8"))
         digest.update(b"\0")
-        digest.update(path.read_bytes())
+        if path.name != "harness_sdk.py" or path.exists():
+            digest.update(path.read_bytes())
         digest.update(b"\0")
     digest.update(platform.python_version().encode("ascii"))
     return digest.hexdigest()
 
 
 def verify_runtime_imports(python_executable: Path, profile="offline") -> bool:
-    modules = ["yaml", "packaging", "jsonschema", "lark"]
+    modules = ["yaml", "packaging", "jsonschema", "lark","harness_sdk"]
+    if profile=="development":modules.append("websockets")
     if profile in ("live", "full", "development"):
         modules.extend(["grpc", "grpc_tools", "google.protobuf"])
     if profile in ("author", "full", "development"):
@@ -878,7 +911,13 @@ def prepare_runtime(
             "--disable-pip-version-check",
             "--no-cache-dir",
             str(repository_root)
-            + ("[live]" if profile in ("live", "full", "development") else ""),
+            + (
+                "[live,codex]"
+                if profile == "development"
+                else "[live]"
+                if profile in ("live", "full")
+                else ""
+            ),
             *(
                 [str(repository_root / "third_party/pydcs"), "pyproj==3.8.0"]
                 if profile in ("author", "full", "development")
@@ -982,6 +1021,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         "third_party/" + key.replace("_", "-") for key in PROFILE_MODULES[args.profile]
     ]
     results = [check_python_version(), *check_submodules(repository_root, required)]
+    from dcs_harness_runtime.sources import source
+
+    _, collection, _ = source(repository_root, details=True)
+    message = (
+        f"Addons {collection['kind']} {collection['version']} ({collection['count']})"
+    )
+    if not collection["available"]:
+        message += ". " + collection["repair"]
+    elif collection.get("aligned") is False:
+        message += ". Check local changes with addons source."
+    results.append(
+        CheckResult(
+            "addons",
+            CheckStatus.OK
+            if collection["available"] and collection.get("aligned") is not False
+            else CheckStatus.WARNING,
+            message,
+        )
+    )
+    env = repository_root / "runtime/v2/venv"
+    if (env / ("bin/python" if os.name == "nt" else "Scripts/python.exe")).is_file():
+        print(
+            "This folder has a runtime for another OS. Use a separate copy and keep the existing runtime.",
+            file=sys.stderr,
+        )
+        return 1
     if required and not has_errors(results):
         pins = json.loads((repository_root / "tools/upstream.json").read_text())
         for key, item in collect_submodule_metadata(repository_root).items():

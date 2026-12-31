@@ -1,57 +1,82 @@
-# DCS-Harness 2.0 · release candidate 1
+# DCS-Harness
 
-[简体中文](README.zh-CN.md) · [Browse Addons](https://github.com/yuriak/DCS-Harness-Addons) · [Upgrade from 1.x](docs/migration.md) · [Authoring](docs/authoring.md) · [Addon SDK](docs/addons.md)
+![DCS-Harness](assets/dcs-harness-banner.png)
 
-![DCS-Harness banner](assets/dcs-harness-banner.png)
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="#start-offline">Quick start</a> ·
+  <a href="https://github.com/yuriak/DCS-Harness-Addons">Official Addons</a> ·
+  <a href="docs/workflows.md">Python &amp; CLI</a> ·
+  <a href="docs/skills.md">Agent skills</a>
+</p>
 
-Use a coding agent or the JSON CLI to inspect DCS World missions, compare edits, observe a running flight and coordinate optional extensions. The player chooses the scenario and retains control. Core works offline without an account, a browser, official content or an installed game. This candidate still needs supervised flights and native client checks. Pause preserves valid automation for the same flight. Takeover and stop revoke it. DCS-Harness is an independent community project unaffiliated with Eagle Dynamics.
+**Build a DCS World mission, follow the flight, and bring back a debrief.** Give your coding agent a `.miz` file or use the command line yourself. DCS-Harness reads the mission, checks changes against the original and connects to DCS when you choose to fly.
+
+[2.1.0rc1](CHANGELOG.md) · Python 3.12 · Windows and WSL · [Apache 2.0](LICENSE)
+
+## What would you like to fly?
+
+| Start with | A request you can give your agent | What you get |
+| --- | --- | --- |
+| [An existing mission](docs/authoring.md) | “Where can a second pilot join? How long is the first leg?” | Player and Client slots, route estimates and conditions that can delay a group |
+| [A new idea](docs/workflows.md#first-useful-change) | “Give us two A-10C slots. Move the start to 06:00 for the second flight.” | Two multiplayer slots and a checked copy with a new start time |
+| [A live flight](#join-a-flight) | “Watch my flight. Tell me after landing when I touched down.” | A session timeline, sampled aircraft state and a review of any gaps |
+| [A debrief](docs/workflows.md#finish) | “Which parts of our plan did we actually fly?” | A handoff with a timeline, decisions and open questions |
+
+Core handles the files, connection, evidence and control. Your agent decides how to help. [DCS-Harness Addons](https://github.com/yuriak/DCS-Harness-Addons) supplies optional activities, role guides and adapters.
 
 ## Start offline
 
-Use a Core checkout with Python 3.12 or newer. Run from its root. Setup installs into the local runtime and needs access to Python packages on first install. On Windows use `setup.bat --profile offline` and `runtime\v2\venv\Scripts\python.exe`. The CLI re-enters this environment automatically.
+Use a **2.1 checkout** or an unpacked joint distribution. Install Python 3.12 and provide internet access for the first setup or a [local wheel cache](docs/dependencies.md). You can leave DCS closed. No agent account is required.
+
+For Git, clone Core once. If you have the joint ZIP, open a terminal in its extracted folder and skip this block. GitHub’s automatic source ZIP omits submodules. If `start.py` is missing, select a 2.1 revision first.
 
 ```sh
-sh setup.sh --profile offline
-python3 tools/src/py/dcs_harness.py doctor
-python3 tools/src/py/dcs_harness.py capabilities
-python3 tools/src/py/dcs_harness.py describe catalog
-python3 tools/src/py/dcs_harness.py --args-json '{"path":"copy.miz"}' mission inspect
+git clone https://github.com/yuriak/DCS-Harness.git
+cd DCS-Harness
 ```
 
-Supply an existing working copy for the last command. Keep paths absolute when using a resident launched from another directory. Use JSON on stdin with `--args-json -` for private arguments. Check `ok`, individual checks and evidence timestamps. A missing optional program leaves unrelated commands available.
-
-| Profile | What it prepares | Additional requirements |
+| From the Core folder | Windows PowerShell | WSL |
 | --- | --- | --- |
-| offline | Catalog, archive and table inspection, differences, file debrief, package management | No submodules |
-| author | Offline plus pydcs generation and object readback | pydcs c6e16c8 and pyproj |
-| live | Offline plus resident observation and guarded actions | DCS-gRPC 9bb12cf, installed game and player-configured hook |
-| full | Author and live | Both checkouts |
-| development | Author and generated RPC bindings for offline regression | Both checkouts, no running game |
+| Get the matching Addons **for Git only** | `.\start.bat fetch` | `sh start.sh fetch` |
+| Prepare the offline tools | `.\start.bat setup --profile offline` | `sh start.sh setup --profile offline` |
+| Check the installation | `.\start.bat doctor` | `sh start.sh doctor` |
+| Read a flight design guide | `.\start.bat addons read knowledge.flight` | `sh start.sh addons read knowledge.flight` |
 
-See [source pins](tools/upstream.json) and [dependencies](pyproject.toml). Initialize only the submodules needed by the profile in a clean checkout. Follow the [migration notes](docs/migration.md) for an uncommitted candidate. MIST and MOOSE must be loaded in the mission for their APIs to exist.
+Look for `offline_ready` in the doctor result. You can also double-click **start.bat** or run **`sh start.sh`** without arguments for the menu. Keep Windows and WSL installations in separate folders.
 
-## Join a flight or start one
+### Inspect your first mission
 
-Start DCS and load the selected mission manually. For optional Windows automation read the separate sim.dcsctl package first. Its managed load can change server settings or restart a process. Setup reads the supplied directories. It never installs a hook, enables Eval or opens ports.
+Place a copy named `flight.miz` in the Core folder. Save the following as `request.json` next to it.
 
-```sh
-git submodule update --init third_party/dcs-grpc
-sh setup.sh --profile live --dcs-install-dir "/mnt/d/DCS World" --saved-games-dir "/mnt/c/Users/PLAYER/Saved Games/DCS" --client-host 127.0.0.1
-python3 tools/src/py/dcs_harness.py session attach
-python3 tools/src/py/dcs_harness.py status
-python3 tools/src/py/dcs_harness.py ui start
-python3 tools/src/py/dcs_harness.py control takeover
-python3 tools/src/py/dcs_harness.py ui stop
+```json
+{"path":"flight.miz","limit":5}
 ```
 
-Replace paths and host with player-selected values. Check reachability, epoch, model time and actual slot before granting writes. The CLI starts a single local resident on demand. Open the returned loopback URL for the optional side panel. Closing it preserves the session. [Control and recovery](skills/operation/references/control.md) covers authorization, F10, waiting, evidence and shutdown.
+Run `.\start.bat --args-json "@request.json" mission overview` in PowerShell or `sh start.sh --args-json @request.json mission overview` in WSL. Check `data.slots`, `data.groups` and the source `digest`. Route times are estimates. The original file stays untouched.
 
-## Choose the next step
+**No mission yet?** Try the [two-aircraft Python walkthrough](docs/workflows.md#first-useful-change) with the `author` profile. For activities, start with `addons source` and `addons read ID`. Use `use ID` only after reviewing the package. Enabling executable code gives it your local user privileges.
 
-- [Create or adapt a mission](docs/authoring.md). Save a new candidate, inspect a separate Mission Editor final, accept individual changes and review evidence after the flight.
-- [Explore DCS-Harness Addons](https://github.com/yuriak/DCS-Harness-Addons). Fly a [timed course](https://github.com/yuriak/DCS-Harness-Addons/tree/main/training.timer), coordinate a [courier flight](https://github.com/yuriak/DCS-Harness-Addons/tree/main/game.director) or try the [offline weather tutorial](https://github.com/yuriak/DCS-Harness-Addons/tree/main/examples.weather-remix). Install only the packages you choose. Use `examples list` to find enabled guides or the [Addon SDK](docs/addons.md) to build your own.
-- [Connect an Agent](skills/operation/references/connected.md). Passive waits need no bridge. Native reminders require explicit approval and the agent.codex or agent.claude package. Follow that package’s README in the player's own terminal. No model account credentials go into Core.
-- [Troubleshoot](skills/operation/SKILL.md). Use `doctor` for inventory, `doctor probe` for current observation, `agent status` for delivery evidence and `control history` for uncertain writes. Keep runtime files private. Restart the resident after installation or code changes.
-- [Develop and verify](docs/verification.md). Use independent evidence for simulator effects. Review [integration references](skills/integration/SKILL.md) and [changes](CHANGELOG.md).
+## Join a flight
 
-Core is distributed under [Apache 2.0](LICENSE). Upstream components and player assets retain their own terms.
+Use `doctor paths` to locate the game and Saved Games profile. Prepare [live or full](docs/workflows.md#setup) with the player’s DCS-gRPC installation and a reachable client address. Setup leaves the hook, Eval setting and firewall under player control.
+
+With the player in the cockpit, run the following from WSL. On Windows replace `sh start.sh` with `.\start.bat`.
+
+```sh
+sh start.sh session attach
+sh start.sh session status
+sh start.sh ui start
+```
+
+Check the current mission, occupied aircraft and simulation clock. Open the local URL returned by `ui start`. Observation needs no write grant. A player can pause automation or take over from the panel.
+
+> **Take over immediately** with `.\start.bat --backend server control takeover` or `sh start.sh --backend server control takeover` in the active workspace. DCS keeps running. Independent mission scripts may continue. See [cleanup and recovery](skills/operation/references/control.md).
+
+## Keep going
+
+- [Follow a change and review a flight](docs/workflows.md) · [Mission editing and handoff](docs/authoring.md) · [Passive inbox and optional clients](skills/operation/references/connected.md)
+- [Choose an agent skill](docs/skills.md) · [Build an Addon](docs/addons.md) · [DCS integration references](skills/integration/references/task-index.md)
+- [Upgrade or roll back](docs/migration.md) · [Dependencies](docs/dependencies.md) · [Verification and limitations](docs/verification.md)
+
+DCS-Harness is an independent community project unaffiliated with Eagle Dynamics. Third-party software and player assets retain their own licenses.

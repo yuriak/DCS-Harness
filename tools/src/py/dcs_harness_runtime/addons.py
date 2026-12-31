@@ -130,7 +130,7 @@ class Addons:
         return {
             "interrupted": interrupted,
             **self.inventory(),
-            "independent_lua": "Use End challenge or reload the mission if local cleanup cannot be confirmed.",
+            "independent_lua": "Use the package exit action or reload the mission if cleanup cannot be confirmed.",
         }
 
     def release(self, owner):
@@ -225,6 +225,19 @@ class Addons:
                 }:
                     reject("RESOURCE_BUSY", "Declared conflict.", holder=other, id=name)
         return {
+            "approval": hashlib.sha256(
+                json.dumps(
+                    [
+                        key,
+                        providers,
+                        [
+                            (i, self.records[i]["source"], self.records[i]["digest"])
+                            for i in order
+                        ],
+                    ],
+                    sort_keys=True,
+                ).encode()
+            ).hexdigest(),
             "order": order,
             "providers": providers,
             "packages": [self.summary(i) for i in order],
@@ -249,6 +262,8 @@ class Addons:
                     "external",
                 )
             },
+            "discovery": m.get("discovery", {}),
+            "rollback_digest": r.get("previous", {}).get("digest"),
             "enabled": r["enabled"],
             "trusted": r.get("trusted") == r["digest"],
             "digest": r["digest"],
@@ -345,12 +360,15 @@ class Addons:
 
     def enable(self, key, a):
         plan = self.plan(key, a.get("providers"))
+        if "approval" in a and a["approval"] != plan["approval"]:
+            reject("TRUST_REQUIRED", "Plan has changed. Review the new plan.")
         new = []
         for i in plan["order"]:
             r = self.records[i]
             self.verify(i)
             if (
                 r.get("trusted") != r["digest"]
+                and a.get("approval") != plan["approval"]
                 and (
                     a.get("trust")
                     if i == key
@@ -505,6 +523,14 @@ class Addons:
                 "leases": {k: sorted(v) for k, v in self.leases.items()},
                 "residuals": self.residuals,
             }
+        if c == "source":
+            from .sources import source
+
+            return source(self.runtime.repository_root, details=True)[1]
+        if c == "read":
+            from .discovery import guide
+
+            return guide(self.runtime, a)
         if c == "init":
             m = {
                 "schema": 1,
@@ -515,10 +541,33 @@ class Addons:
                 "provides": [key],
                 "examples": ["README.md"],
             }
+            kind = a.get("kind", "content")
+            if kind not in ("content", "runtime"):
+                reject("INVALID_ARGUMENT", "Choose content or runtime.")
+            if kind == "runtime":
+                m.update(
+                    files=["plugin.py"],
+                    effects=[],
+                    entrypoints=[{"kind": "runtime", "api": 1, "file": "plugin.py"}],
+                    discovery={
+                        "keywords": [key],
+                        "operations": {"echo": ["text"]},
+                        "exit": "Disable the package.",
+                    },
+                )
             validate(m)
             path = Path(a["path"])
             path.mkdir(parents=True, exist_ok=False)
             write_json(path / MANIFEST, m)
+            if kind == "runtime":
+                (path / "plugin.py").write_text(
+                    f"PLUGIN_NAME = {key!r}\nPLUGIN_API_VERSION = 1\n\n"
+                    "def invoke(host, command, args):\n"
+                    "    if command != 'echo':\n        host.fail('COMMAND_NOT_FOUND', 'Use echo.')\n"
+                    "    return {'text': str(args.get('text', ''))[:256]}\n",
+                    encoding="utf8",
+                    newline="\n",
+                )
             (path / "README.md").write_text(
                 "# "
                 + m["title"]
@@ -529,16 +578,30 @@ class Addons:
         if c == "pack":
             return pack(Path(a["path"]), Path(a["output"]))
         if c in {"link", "import", "inspect"}:
-            source = Path(a["path"]).resolve(strict=True)
-            if c == "link" and not source.is_dir():
-                reject("INVALID_ARGUMENT", "Link a local directory.")
-            record, blob = read_tree(source)
+            if "path" not in a and c != "link":
+                from .discovery import official
+
+                source, record, blob = official(self.runtime, a)
+            else:
+                source = Path(a["path"]).resolve(strict=True)
+                if c == "link" and not source.is_dir():
+                    reject("INVALID_ARGUMENT", "Link a local directory.")
+                record, blob = read_tree(source)
+            if (
+                key
+                and key != record["manifest"]["id"]
+                or a.get("digest", record["digest"]) != record["digest"]
+            ):
+                reject("TRUST_REQUIRED", "Check requested source identity.")
             if c == "inspect":
                 return record
             key = record["manifest"]["id"]
             old = self.records.get(key)
             if old and (
-                old["enabled"] or self.summary(key)["owners"] or not a.get("replace")
+                old["enabled"]
+                or old.get("state", "disabled") != "disabled"
+                or self.summary(key)["owners"]
+                or not a.get("replace")
             ):
                 reject(
                     "RESOURCE_BUSY",
@@ -553,6 +616,10 @@ class Addons:
                 "source": str(source),
                 "linked": c == "link",
             }
+            if old:
+                self.records[key]["previous"] = {
+                    k: old[k] for k in ("manifest", "digest", "hashes", "source")
+                }
             self.save()
             return self.summary(key)
         if key not in self.records:
@@ -565,6 +632,25 @@ class Addons:
                 "TRUST_REQUIRED",
                 "The selected package has changed. Review its current plan.",
             )
+        if c == "rollback":
+            current = self.records[key]
+            prev = current.get("previous")
+            if current["enabled"] or self.summary(key)["owners"] or not prev:
+                reject(
+                    "RESOURCE_BUSY",
+                    "Disable and clean first. A previous snapshot is required.",
+                )
+            if (
+                a.get("digest") != prev["digest"]
+                or read_tree(self.root / "snapshots" / prev["digest"])[0]["digest"]
+                != prev["digest"]
+            ):
+                reject("TRUST_REQUIRED", "Review the previous digest and snapshot.")
+            self.records[key] = dict(
+                prev, linked=False, state="disabled", enabled=False
+            )
+            self.save()
+            return self.summary(key)
         if c == "plan":
             return self.plan(key, a.get("providers"))
         if c == "enable":

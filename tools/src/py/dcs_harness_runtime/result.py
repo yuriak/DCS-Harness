@@ -126,6 +126,14 @@ class ResultEnvelope:
     def to_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok,
+            **(
+                {"outcome": self.data["outcome"]}
+                if self.ok
+                and self.plugin in ("mission", "debrief")
+                and isinstance(self.data, dict)
+                and "outcome" in self.data
+                else {}
+            ),
             "request_id": self.request_id,
             "plugin": self.plugin,
             "command": self.command,

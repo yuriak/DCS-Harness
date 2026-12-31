@@ -40,7 +40,7 @@ Querying by unit name can legitimately return more than one physical
 instance. Do not merge those instances into one scenario resource without an
 explicit Agent-owned ledger and evidence.
 
-**[verified current-version behavior]** The supported live telemetry mission
+**[prior live observation]** The supported live telemetry mission
 contained an active unit with an empty DCS name. Harness preserved it as
 `unit.name = null` and retained its ID and group. Names are therefore useful
 labels, not mandatory physical identity.

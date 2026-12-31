@@ -60,6 +60,16 @@ def slug(value: str) -> str:
 
 
 def pydcs_revision() -> str:
+    if not (REPOSITORY_ROOT / "third_party/pydcs/.git").exists():
+        sys.path.insert(0, str(REPOSITORY_ROOT / "tools/src/py"))
+        from dcs_harness_runtime.sources import bundled_revision
+
+        pin = bundled_revision(REPOSITORY_ROOT, "third_party/pydcs")
+        if not pin:
+            raise ValueError(
+                "Missing or modified pydcs. Restore the distribution or initialize its submodule."
+            )
+        return pin
     completed = subprocess.run(
         [
             "git",
@@ -87,13 +97,15 @@ def operational_landmark_patch() -> dict[str, Any]:
             f"operational landmark source has an unexpected target or schema: "
             f"{OPERATIONAL_LANDMARKS_PATH}"
         )
-    if not isinstance(value.get("source_additions"), dict) or not value[
-        "source_additions"
-    ]:
+    if (
+        not isinstance(value.get("source_additions"), dict)
+        or not value["source_additions"]
+    ):
         raise ValueError("operational landmark source additions must be non-empty")
-    if not isinstance(value.get("location_additions"), list) or not value[
-        "location_additions"
-    ]:
+    if (
+        not isinstance(value.get("location_additions"), list)
+        or not value["location_additions"]
+    ):
         raise ValueError("operational landmark location additions must be non-empty")
     return value
 
@@ -102,6 +114,7 @@ def build_catalog() -> dict[str, Any]:
     source = REPOSITORY_ROOT / "third_party" / "pydcs"
     sys.path.insert(0, str(source))
     import dcs
+
     if not Path(dcs.__file__).resolve().is_relative_to(source.resolve()):
         raise RuntimeError("Another pydcs shadows the pinned source")
     from dcs.terrain.caucasus import Caucasus
@@ -231,7 +244,10 @@ def main() -> int:
     args = parser.parse_args()
     rendered = render_catalog()
     if args.check:
-        if not OUTPUT_PATH.is_file() or OUTPUT_PATH.read_text(encoding="utf-8") != rendered:
+        if (
+            not OUTPUT_PATH.is_file()
+            or OUTPUT_PATH.read_text(encoding="utf-8") != rendered
+        ):
             print(f"catalog is stale: {OUTPUT_PATH}")
             return 1
         print(f"catalog is current: {OUTPUT_PATH}")

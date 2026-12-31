@@ -21,14 +21,14 @@ generic Harness capability is needed.
 MIST or MOOSE into a mission. Probe the exact symbol required by the chosen
 path in every new session.
 
-**[verified current-version behavior]** During the first directing
+**[prior live observation]** During the first directing
 dogfooding, `MOOSE ~= nil` falsely suggested that MOOSE was absent while DCS
 logs showed MOOSE dynamic-group registration and `BASE` was present. MOOSE
 does not require a global named `MOOSE`. Probe required classes such as
 `BASE`, `SPAWN`, or `GROUP` individually; do not turn that example list into a
 universal readiness test.
 
-**[verified current-version behavior]** In the targeted HIL on DCS
+**[prior live observation]** In the targeted HIL on DCS
 2.9.29.27278, the mission exposed MIST 4.5.126 and the MOOSE `BASE`, `SPAWN`,
 `GROUP`, and `_DATABASE` tables. The same symbols were reacquired after a
 mission reload rather than assumed to survive the DCS-gRPC session boundary.
@@ -54,7 +54,7 @@ and landed. Event evidence proves those landings, but the run changed several
 route/task variables and does not prove that every single-point route always
 causes RTB.
 
-**[verified current-version behavior]** In the targeted HIL, a dynamically
+**[prior live observation]** In the targeted HIL, a dynamically
 created KJ-2000 with four explicit turning points remained airborne for more
 than three minutes at approximately 7,000 m and 180 m/s, began the expected
 waypoint turn, and produced no landing or RTB event before retask. This proves
@@ -84,20 +84,20 @@ Its general `TaskOrbit` changes to `RACE_TRACK` only when a second coordinate
 is supplied, and then emits `point2`. A race-track adapter must therefore
 provide and validate both ends rather than only changing the pattern label.
 
-**[verified current-version behavior]** A group created through native
+**[prior live observation]** A group created through native
 `coalition.addGroup` existed immediately, while `GROUP:FindByName` was not yet
 ready in the same Eval call. One later bounded lookup succeeded after MOOSE
 registered the dynamic group. Treat native DCS existence and framework-wrapper
 readiness as separate states; report not-ready and retry only the wrapper-bound
 step instead of spawning a duplicate group.
 
-**[verified current-version behavior]** The targeted HIL used the live MOOSE
+**[prior live observation]** The targeted HIL used the live MOOSE
 `GROUP` wrapper to build and `SetTask` a one-point Circle Orbit. Subsequent
 telemetry showed sustained heading and position changes around the orbit while
 altitude and speed remained plausible. This validates the tested Circle path;
 the pinned two-coordinate requirement remains authoritative for Race-Track.
 
-**[verified current-version behavior]** A dynamically registered two-ship
+**[prior live observation]** A dynamically registered two-ship
 J-11A group reported `OptionROEHoldFirePossible=true`, accepted
 `OptionROEHoldFire`, retained a controller task, and remained on its initial
 route during the focused observation window. No hostile engagement occurred,
@@ -128,7 +128,7 @@ Use telemetry history rather than shell sleep followed by two unrelated
 position reads. Correlate discrete events and logs where they add independent
 evidence.
 
-**[verified current-version behavior]** The HIL destroyed one support group,
+**[prior live observation]** The HIL destroyed one support group,
 waited for a complete telemetry snapshot to observe its absence, then spawned
 the same group and unit names once. DCS assigned new group/unit IDs, telemetry
 assigned a new `instance_id`, and events recorded a new birth. For lifecycle

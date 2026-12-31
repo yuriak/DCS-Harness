@@ -149,6 +149,15 @@ class ServerClient:
                 ErrorCode.SERVER_UNAVAILABLE,
                 "Resident server health check failed.",
             )
+        if value.get("product_version") != "2.1.0rc1":
+            raise HarnessError(
+                ErrorCode.SERVER_UNAVAILABLE,
+                "Resident build differs. Use its original CLI for takeover and shutdown before migration.",
+                details={
+                    "server_api_version": state.api_version,
+                    "product_version": value.get("product_version", "legacy"),
+                },
+            )
         try:
             matches_state = (
                 int(value["api_version"]) == state.api_version

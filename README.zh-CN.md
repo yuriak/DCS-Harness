@@ -1,57 +1,82 @@
-# DCS-Harness 2.0 · 第一版候选
+# DCS-Harness
 
-[English](README.md) · [浏览扩展](https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md) · [1.x 迁移](docs/migration.md) · [任务创作与交接](docs/authoring.md) · [扩展开发](docs/addons.md)
+![DCS-Harness](assets/dcs-harness-banner.png)
 
-![DCS-Harness 横幅](assets/dcs-harness-banner.png)
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="#从空工作区开始">快速上手</a> ·
+  <a href="https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md">官方扩展</a> ·
+  <a href="docs/workflows.md">Python 与命令行</a> ·
+  <a href="docs/skills.md">Agent 技能</a>
+</p>
 
-通过自己的编程 Agent 或 JSON 命令行检查 DCS World 任务、比较修改、观察正在运行的任务，按需安装玩法和工具。玩家决定玩法并保留接管权。核心离线使用无需账号、游戏、浏览器或官方扩展。本候选仍需玩家参与实飞与原生客户端验证。暂停自动化会保留同局有效的菜单与订阅，接管和停止会撤权。项目由社区独立开发，与 Eagle Dynamics 无隶属关系。
+**从一份 DCS World 任务，到一次飞行，再到一份复盘。** 把 `.miz` 文件交给你常用的编程 Agent，或者直接使用命令行。DCS-Harness 可以读出任务安排、核对修改范围，也能在你入座后连接 DCS，记录这趟飞行。
+
+[2.1.0rc1 候选版](CHANGELOG.md) · Python 3.12 · Windows 与 WSL · [Apache 2.0](LICENSE)
+
+## 这次想怎么飞？
+
+| 从哪里开始 | 可以这样告诉 Agent | 你会得到什么 |
+| --- | --- | --- |
+| [已有任务](docs/authoring.md) | “朋友想一起飞，哪个槽位能进？第一段大概要飞多久？” | 玩家和联机槽位、航段估时，以及可能推迟出发的激活条件 |
+| [新建任务](docs/workflows.md#first-useful-change) | “给我们两个 A-10C 联机槽位，再做个早上六点出发的版本。” | 两份任务文件，以及对照原件的修改检查 |
+| [已经入座](#加入正在进行的飞行) | “帮我记一下这趟飞行，落地后一起看看什么时候接地。” | 本局事件时间线、飞机状态采样和记录缺口说明 |
+| [落地复盘](docs/workflows.md#finish) | “我们实际飞了计划中的哪几段？哪些地方还缺记录？” | 带时间线、关键决策与待确认事项的交接记录 |
+
+核心负责处理文件、连接游戏、记录事实和管理控制权。Agent 根据你的目标安排下一步。[官方扩展库](https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md)提供可选的玩法、角色指南和外部工具接入。
 
 ## 从空工作区开始
 
-在核心仓库根目录使用 Python 3.12 或更新版本。首次安装需要能获取 Python 依赖。Windows 用 `setup.bat --profile offline`，虚拟环境解释器位于 `runtime\v2\venv\Scripts\python.exe`。命令行会自动切换到本地环境。
+使用 **2.1 源码**或解压后的联合发行包。准备好 Python 3.12，首次安装可联网获取依赖，也可使用[本地依赖缓存](docs/dependencies.md)。离线入门无需启动 DCS 或登录 Agent 账号。
+
+用 Git 获取时只需克隆核心仓库。已有联合发行包就直接进入解压目录，跳过下面两行。GitHub 自动生成的源码 ZIP 不包含子模块内容。如果根目录缺少 `start.py`，请先切换到 2.1 对应版本。
 
 ```sh
-sh setup.sh --profile offline
-python3 tools/src/py/dcs_harness.py doctor
-python3 tools/src/py/dcs_harness.py capabilities
-python3 tools/src/py/dcs_harness.py describe catalog
-python3 tools/src/py/dcs_harness.py --args-json '{"path":"copy.miz"}' mission inspect
+git clone https://github.com/yuriak/DCS-Harness.git
+cd DCS-Harness
 ```
 
-最后一条需要已有任务副本。跨目录调用驻留进程时请填写绝对路径。私密参数通过 `--args-json -` 从标准输入读取。先看 `ok`，再逐层查看检查结论、时间和证据。可选程序缺失时可继续使用其他功能。
-
-| 安装选项 | 提供的能力 | 额外条件 |
+| 在核心目录下操作 | Windows PowerShell | WSL |
 | --- | --- | --- |
-| offline | 机型挂载目录、归档及数据表检查、差异、文件复盘、扩展管理 | 无需子模块 |
-| author | 增加任务生成和对象读回 | pydcs c6e16c8、pyproj |
-| live | 增加在线观察和受控操作 | DCS-gRPC 9bb12cf、游戏和玩家配置好的 hook |
-| full | 同时创作和联机 | 上述两个子模块 |
-| development | 创作和离线回归所需的 RPC 绑定 | 两个子模块，无需启动游戏 |
+| 获取配套扩展，**仅 Git 用户需要** | `.\start.bat fetch` | `sh start.sh fetch` |
+| 准备离线环境 | `.\start.bat setup --profile offline` | `sh start.sh setup --profile offline` |
+| 检查安装结果 | `.\start.bat doctor` | `sh start.sh doctor` |
+| 阅读飞行设计指南 | `.\start.bat addons read knowledge.flight` | `sh start.sh addons read knowledge.flight` |
 
-参见[锁定版本](tools/upstream.json)和[依赖](pyproject.toml)。只初始化所选功能需要的子模块。当前未提交候选请先看[迁移说明](docs/migration.md)。若任务依赖 MIST 或 MOOSE，还需确认任务内实际加载成功。
+在诊断结果里确认 `offline_ready` 为真。也可以双击 **start.bat** 或直接运行 **`sh start.sh`** 打开菜单。Windows 和 WSL 请分别使用独立目录。
 
-## 加入已有局或开始游戏
+### 检查第一份任务
 
-玩家可自行在 DCS 载入任务。可选的 Windows 自动化见独立包 sim.dcsctl，受管载入可能重写服务器配置或重启进程。安装器只检查玩家给出的目录，不安装 hook、开启 Eval 或开放端口。
+把任务副本命名为 `flight.miz`，放进核心目录。在同一目录新建 `request.json`，写入以下内容。
 
-```sh
-git submodule update --init third_party/dcs-grpc
-sh setup.sh --profile live --dcs-install-dir "/mnt/d/DCS World" --saved-games-dir "/mnt/c/Users/PLAYER/Saved Games/DCS" --client-host 127.0.0.1
-python3 tools/src/py/dcs_harness.py session attach
-python3 tools/src/py/dcs_harness.py status
-python3 tools/src/py/dcs_harness.py ui start
-python3 tools/src/py/dcs_harness.py control takeover
-python3 tools/src/py/dcs_harness.py ui stop
+```json
+{"path":"flight.miz","limit":5}
 ```
 
-替换示例路径和客户端地址，WSL 环境请按实际网络设置填写。先核对连接、局标识、模拟时间和实际槽位，再授权写入。命令行按需启动本工作区唯一的驻留进程。侧屏使用返回的本机网址，关闭页面不结束任务。[控制与恢复](skills/operation/references/control.md)说明授权、F10、等待、未知效果和退出。
+PowerShell 运行 `.\start.bat --args-json "@request.json" mission overview`，WSL 运行 `sh start.sh --args-json @request.json mission overview`。从 `data.slots` 查看槽位，从 `data.groups` 查看编组和航段估时。保留源文件的 `digest` 供后续比对。这个步骤不会修改任务。
 
-## 按需选择
+**手头没有任务？** 用 `author` 配置试试[双机任务 Python 示例](docs/workflows.md#first-useful-change)。想试玩法时，先用 `addons source` 核对来源、`addons read ID` 阅读指南，再用 `use ID` 审阅启用计划。可执行扩展会以你的本地用户权限运行。
 
-- [制作或修改任务](docs/authoring.md)。生成候选副本，比较 ME 另存版，逐项确认变更，飞行后整理证据。
-- [浏览 DCS-Harness Addons](https://github.com/yuriak/DCS-Harness-Addons/blob/main/README.zh-CN.md)。试试[三门计时挑战](https://github.com/yuriak/DCS-Harness-Addons/tree/main/training.timer)、[港口联络](https://github.com/yuriak/DCS-Harness-Addons/tree/main/game.director)或[离线天气改编教程](https://github.com/yuriak/DCS-Harness-Addons/tree/main/examples.weather-remix)。各包可独立安装。用 `examples list` 查看已启用的教程，或参照[扩展开发指南](docs/addons.md)制作自己的扩展。
-- [连接 Agent](skills/operation/references/connected.md)。默认 Passive 可主动查询和等待。原生提醒需要玩家明确同意，并按 agent.codex 或 agent.claude 包内说明从自己的终端配对。无需向核心提交模型账号密钥。
-- [排错](skills/operation/SKILL.md)。用 `doctor` 查安装项，`doctor probe` 查现场，`agent status` 查投递，`control history` 查未知效果。保管好运行目录，安装或更新后重启驻留进程。
-- [开发与验收](docs/verification.md)。模拟器效果须独立确认。另见[集成参考](skills/integration/SKILL.md)与[更新记录](CHANGELOG.md)。
+## 加入正在进行的飞行
 
-核心采用 [Apache 2.0](LICENSE)，第三方组件和玩家资产遵循各自的许可。
+用 `doctor paths` 查找游戏目录和 Saved Games 配置。按[安装指南](docs/workflows.md#setup)准备 `live` 或 `full` 环境，使用玩家已安装的 DCS-gRPC 和客户端可达的地址。安装器不会更改游戏钩子、Eval 设置或防火墙。
+
+玩家进入座舱后，在 WSL 运行以下命令。Windows 可把 `sh start.sh` 换成 `.\start.bat`。
+
+```sh
+sh start.sh session attach
+sh start.sh session status
+sh start.sh ui start
+```
+
+核对当前任务、已占用的飞机和模拟时钟，打开 `ui start` 返回的本机网址。只读观察无需授予写入权限。玩家可以在面板暂停自动化或接管。
+
+> **紧急接管**时，在当前工作区运行 `.\start.bat --backend server control takeover` 或 `sh start.sh --backend server control takeover`。DCS 仍会运行，独立任务脚本也可能继续执行。详见[清理与恢复](skills/operation/references/control.md)。
+
+## 继续探索
+
+- [观察变化与飞行复盘](docs/workflows.md) · [任务改编与交接](docs/authoring.md) · [被动收件箱与可选客户端](skills/operation/references/connected.md)
+- [选择 Agent 技能](docs/skills.md) · [开发自己的扩展](docs/addons.md) · [DCS 集成参考](skills/integration/references/task-index.md)
+- [升级与回退](docs/migration.md) · [依赖说明](docs/dependencies.md) · [验证范围与限制](docs/verification.md)
+
+DCS-Harness 是独立的社区项目，与 Eagle Dynamics 无隶属关系。第三方软件和玩家资产遵循各自的许可。

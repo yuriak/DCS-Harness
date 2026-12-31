@@ -5,29 +5,31 @@ import importlib.metadata
 import sys
 import zipfile
 from .addons import BUILTINS
+from . import discovery
 from .control import online_write, reject
 
 COMMANDS = {
-    "doctor": "status probe",
-    "capabilities": "list",
+    "doctor": "status probe paths",
+    "capabilities": "list find",
     "describe": "show",
-    "addons": "init inspect import link list plan enable disable cleanup remove pack run",
+    "addons": "source read init inspect import rollback link list plan enable disable cleanup remove pack run",
     "examples": "list show",
-    "mission": "inspect create diff verify accept record",
+    "mission": "inspect overview edit create diff verify accept record",
     "debrief": "summarize",
-    "session": "attach status",
-    "resident": "shutdown",
-    "control": "install status history evidence mute pause resume takeover stop",
+    "session": "attach status refresh",
+    "resident": "shutdown info",
+    "watch": "wait cancel",
+    "control": "install status history evidence verify mute pause resume takeover stop",
     "subscriptions": "add list pause resume remove emit",
     "inbox": "list wait claim ack cancel",
     "agent": "probe pair connect heartbeat deliver receipt status disconnect",
     "ui": "start status stop",
 }
 STATIC = {
-    "doctor": {"status"},
-    "capabilities": {"list"},
+    "doctor": {"status", "paths"},
+    "capabilities": {"list", "find"},
     "describe": {"show"},
-    "addons": {"inspect", "list", "plan"},
+    "addons": {"inspect", "list", "plan", "source", "read"},
     "plugins": {"list", "describe", "validate", "status"},
     "grpc": {"describe", "services"},
     "examples": {"list", "show"},
@@ -74,6 +76,11 @@ def doctor(rt, probe=False):
         and (ctx.generated_root / "grpc/dcs_grpc/dcs/dcs_pb2.py").is_file()
     )
     packages = rt.addons.invoke("list", {})
+    _, info, _ = discovery.source(rt.repository_root)
+    prepared = all(
+        modules[name]["installed"]
+        for name in ("yaml", "packaging", "jsonschema", "lark")
+    )
     capabilities = []
     for cap, p in BUILTINS.items():
         needs_live = cap.startswith("live.") or p == "events"
@@ -150,11 +157,17 @@ def doctor(rt, probe=False):
         else rt.control.snapshot(),
         "agent": rt.connected.snapshot(),
         "setup": ctx.environment_ready,
+        "product": "2.1.0rc1",
+        "collection": info,
+        "offline_ready": prepared,
+        "author_ready": modules["dcs"]["installed"] and prepared,
         "live_configured": live,
         "host_paths": ctx.environment.get("host_paths", {}),
         "next": "session attach"
         if live
-        else "Use offline capabilities or setup --profile live.",
+        else "find mission"
+        if prepared
+        else "setup --profile offline",
     }
 
 
@@ -172,27 +185,50 @@ def route(rt, p, c, a, request_id, meta):
             "This operation requires the resident. Use --backend auto.",
         )
     # Legacy resident plugins own their own operations. Only shutdown is reserved.
-    builtin = p in COMMANDS and (p != "resident" or c == "shutdown")
+    builtin = p in COMMANDS and (p != "resident" or c in ("shutdown", "info"))
     if builtin and c not in COMMANDS[p].split():
         reject("COMMAND_NOT_FOUND", "Check the command list.", commands=COMMANDS[p])
     if builtin or p == "events" and c in {"wait", "cancel"}:
         meta.update(plugin_source="builtin", plugin_runtime=rt.mode, plugin_load="core")
         try:
             if p == "resident":
+                if c == "info":
+                    return dict(
+                        product="2.1.0rc1",
+                        workspace=str(rt.repository_root),
+                        pid=discovery.os.getpid(),
+                        session=rt.control.snapshot(),
+                        activity=rt.addons.inventory(),
+                    )
                 if a.get("resident_instance_id") != rt.control.resident_instance_id:
                     reject("STALE_SESSION", "Confirm current resident_instance_id.")
                 rt.control.command("stop", {})
                 rt.stop_event.set()
                 return {"stopping": True}
             if p == "doctor":
+                if c == "paths":
+                    return discovery.platform_report(rt)
                 return doctor(rt, c == "probe")
             if p == "capabilities":
+                if c == "find":
+                    return discovery.discover(rt, a)
                 return {"capabilities": doctor(rt)["capabilities"]}
             if p == "describe":
                 name = a.get("name") or a["_"][0]
-                if name in COMMANDS:
-                    return {"name": name, "commands": COMMANDS[name].split(), "api": 2}
-                return rt.describe_plugin(name)[0]
+                return discovery.describe(
+                    rt,
+                    name,
+                    a.get("operation") or next(iter(a.get("_", [])), None),
+                    COMMANDS,
+                )
+            if p == "watch":
+                from .watch import wait
+
+                return (
+                    wait(rt, a, request_id)
+                    if c == "wait"
+                    else rt.control.wait(c, a, request_id)
+                )
             if p == "events":
                 return rt.control.wait(c, a, request_id)
             if p == "control":
@@ -201,9 +237,15 @@ def route(rt, p, c, a, request_id, meta):
                 return (
                     rt.control.observe(a, attach=True)
                     if c == "attach"
+                    else rt.control.observe()
+                    if c == "refresh"
                     else rt.control.snapshot()
                 )
             if p == "addons":
+                if c in ("read", "inspect", "import", "plan") and a.get("_"):
+                    if "id" in a or len(a["_"]) != 1:
+                        reject("INVALID_ARGUMENT", "Supply a single package id.")
+                    a["id"] = a.pop("_")[0]
                 return rt.addons.invoke(c, a)
             if p == "examples":
                 return rt.addons.examples(c, a)

@@ -50,7 +50,9 @@ def validate(manifest):
     from packaging.version import Version
     from packaging.specifiers import SpecifierSet
 
-    schema = json.loads(Path(__file__).with_name("addon.schema.json").read_text())
+    schema = json.loads(
+        Path(__file__).with_name("addon.schema.json").read_text(encoding="utf8")
+    )
     depth = [(manifest, 0)]
     while depth:
         item, level = depth.pop()
@@ -64,7 +66,7 @@ def validate(manifest):
     try:
         jsonschema.validate(manifest, schema)
         Version(manifest["version"])
-        if Version("2.0") not in SpecifierSet(manifest.get("core_api", ">=2,<3")):
+        if Version("2.1") not in SpecifierSet(manifest.get("core_api", ">=2,<3")):
             reject("ADDON_INCOMPATIBLE", "This Addon targets another Core API.")
     except (jsonschema.ValidationError, ValueError) as exc:
         reject("ADDON_INCOMPATIBLE", "Invalid Addon manifest.", reason=str(exc)[:300])

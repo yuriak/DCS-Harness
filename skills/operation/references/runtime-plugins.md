@@ -1,6 +1,6 @@
 # Task-local runtime extensions
 
-Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+For distribution or explicit package lifecycles use the [Addon SDK](../../../docs/addons.md). Read [control](control.md) before any live write.
 
 Runtime code lets an Agent reuse task-local operations without turning every
 mission need into durable Harness infrastructure.

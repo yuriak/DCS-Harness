@@ -107,6 +107,7 @@ class TelemetryCollector:
         self._last_successful_sample: str | None = None
         self._last_capture_duration_ms: float | None = None
         self._latest_unit_count = 0
+        self._published = self.memory.status()
         self._failed_captures = 0
         self._partial_captures = 0
         self._late_missed_samples = 0
@@ -147,12 +148,38 @@ class TelemetryCollector:
 
                 if self._writer is not None:
                     self._writer.append(stored)
-                    with self._lock:
-                        self._persisted_count += 1
-
                 previous_session = self._last_session_id
                 session_id = stored["session_id"]
+                self._log(
+                    "telemetry_capture",
+                    {
+                        "session_id": session_id,
+                        "snapshot_id": stored["snapshot_id"],
+                        "unit_count": stored["unit_count"],
+                        "partial": stored["partial"],
+                        "duration_ms": stored["capture_duration_ms"],
+                    },
+                )
+
+                next_due += self.config.sample_interval_seconds
+                ended = time.monotonic()
+                missed = 0
+                if ended > next_due:
+                    missed = (
+                        math.floor(
+                            (ended - next_due) / self.config.sample_interval_seconds
+                        )
+                        + 1
+                    )
+                    next_due += missed * self.config.sample_interval_seconds
+                # Publish one completed capture. A reader must not see a new id
+                # with the previous cycle's session or missed-sample count.
+                published = self.memory.status()
                 with self._lock:
+                    self._published = published
+                    self._late_missed_samples += missed
+                    if self._writer is not None:
+                        self._persisted_count += 1
                     if previous_session is not None and previous_session != session_id:
                         self._session_rotations += 1
                     self._last_session_id = session_id
@@ -170,26 +197,11 @@ class TelemetryCollector:
                         }
                     else:
                         self._last_error = None
-                self._log(
-                    "telemetry_capture",
-                    {
-                        "session_id": session_id,
-                        "snapshot_id": stored["snapshot_id"],
-                        "unit_count": stored["unit_count"],
-                        "partial": stored["partial"],
-                        "duration_ms": stored["capture_duration_ms"],
-                    },
+                control = getattr(
+                    getattr(self.context, "runtime", None), "control", None
                 )
-
-                next_due += self.config.sample_interval_seconds
-                ended = time.monotonic()
-                if ended > next_due:
-                    missed = math.floor(
-                        (ended - next_due) / self.config.sample_interval_seconds
-                    ) + 1
-                    with self._lock:
-                        self._late_missed_samples += missed
-                    next_due += missed * self.config.sample_interval_seconds
+                if control is not None:
+                    control.signal()
         except Exception as error:
             self._collector_failed(error)
             raise
@@ -220,11 +232,7 @@ class TelemetryCollector:
                 "persisted_count": self._persisted_count,
                 "last_error": dict(self._last_error) if self._last_error else None,
             }
-        memory_status = self.memory.status()
-        # The collector session advances only after a complete memory/persistence
-        # cycle. Do not let the memory's preparatory rotation publish it early.
-        memory_status.pop("session_id", None)
-        value.update(memory_status)
+            value.update(self._published)
         return value
 
     def _capture_failed(self, error: HarnessError) -> None:
@@ -312,9 +320,7 @@ class TelemetryCollector:
         )
 
 
-def _config_number(
-    value: Any, name: str, minimum: float, maximum: float
-) -> float:
+def _config_number(value: Any, name: str, minimum: float, maximum: float) -> float:
     if isinstance(value, bool):
         valid = False
     else:
@@ -331,9 +337,7 @@ def _config_number(
     return value
 
 
-def _config_integer(
-    value: Any, name: str, minimum: int, maximum: int
-) -> int:
+def _config_integer(value: Any, name: str, minimum: int, maximum: int) -> int:
     if (
         not isinstance(value, int)
         or isinstance(value, bool)

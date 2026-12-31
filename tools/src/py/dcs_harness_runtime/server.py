@@ -61,6 +61,7 @@ class CapabilityHTTPServer(ThreadingHTTPServer):
             "port": bound_port,
             "started_at": datetime.now(timezone.utc).isoformat(),
             "api_version": SERVER_API_VERSION,
+            "product_version": "2.1.0rc1",
         }
 
     @property

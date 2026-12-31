@@ -1,14 +1,16 @@
 # Mission authoring structural validation
 
-Use this reference after authoring a candidate `.miz` and again, read-only,
-after the Human saves the approved final mission. This is structural Mission
-Contract validation, not a universal mission generator and not live acceptance.
+Run `mission verify` on the candidate and again after any editor save. See
+[the handoff guide](../../../docs/authoring.md#verify-a-handoff).
+The author profile provides object readback and structural checks. Inspect
+`outcome.status`, failed and unknown checks, unexpected changes and violations.
+A successful invocation alone cannot establish that the contract passed.
 
 ## Asset and scope
 
-Copy and adapt
-[`../assets/mission-authoring/mission_validator.py`](../assets/mission-authoring/mission_validator.py)
-beside the current authorer under `runtime/v2/workspace/`. Call
+The worker already loads the
+[validator](../assets/mission-authoring/mission_validator.py). For a standalone
+authoring script, you can copy it into `runtime/v2/workspace/` and call
 `validate_mission_structure()` with only the ground groups, aircraft groups,
 geography points, and startup resources material to the current task.
 
@@ -91,20 +93,16 @@ read-only final reload. Classify final differences as invariant failures,
 accepted Human modifications, harmless extra content, or unresolved changes;
 do not rewrite the Human final to make a report green.
 
-`ok=true` means only that selected serialized invariants match. It cannot prove
+The helper’s `ok=true` means the selected serialized invariants matched. The CLI envelope uses `ok` for invocation. It cannot prove
 that DCS executes startup Lua, an aircraft departs, a task persists, a weapon is
 usable, an escort follows, or an RTB completes. Preserve the report with the
 task-local Mission Contract, then use current-session live preflight and the
 acceptance procedures in [persistent air tasks](persistent-air-tasks.md).
 
+## Copies saved by an editor
 
-## Temperature-only copies
-
-Compare the immutable source and fresh output first with `mission diff`.
-Keep temperature as the only requested path. If the editor added a root
-`theatre` member, see [independent verification](../../../docs/authoring.md#verify-a-temperature-edit).
-Use `derived_members: ["theatre"]` on verify and record with identical checks.
-Match the rule's change ID and both digests, and check the actual temperature,
-Player, payload, startup order and object readback. A strict diff retains the
-member, including the exact UTF-8 byte digest. A failed final registration
-leaves the published copy unverified. Choose a fresh name before retrying.
+Compare the original and output with `mission diff`. Keep `allow` limited to
+reviewed paths. For an added `theatre` member see [independent verification](../../../docs/authoring.md#verify-a-handoff).
+Match the change ID and both digests. If the editor changed scripts, slots
+or startup order, inspect those changes independently. A failed registration
+leaves the published copy unverified. Use a fresh path for a new attempt.

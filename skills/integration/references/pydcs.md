@@ -1,5 +1,9 @@
 # pydcs
 
+For a quick read or an edit to an existing scalar use [Core mission commands](../../../docs/authoring.md).
+The author profile adds pydcs for air starts, object readback and structural checks.
+Use the pinned library directly for construction outside that scope.
+
 ## Role
 
 pydcs is a Python library for offline DCS mission authoring. It can create, load, modify, and save mission data and provides static models for countries, unit types, terrain, groups, waypoints, and related mission structures.
@@ -47,7 +51,7 @@ workflow and directing doctrine.
 ## Offline boundary
 
 ~~~text
-Python and pydcs -> candidate .miz -> Human Mission Editor -> final .miz
+Python and pydcs -> candidate .miz -> optional editor changes -> selected .miz
 final .miz -> pydcs read-only validation -> Human loads mission in DCS
 ~~~
 

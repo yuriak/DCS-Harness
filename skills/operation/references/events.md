@@ -1,9 +1,7 @@
 # Current-session factual events
 
 The resident **events** plugin records factual chronology for the current
-mission/session. Broad coverage comes from DCS-gRPC StreamEvents; a fixed
-Harness-owned native Lua handler redundantly captures only combat-critical
-events through a bounded ring and periodic batch Eval. It is not a complete
+mission/session. DCS-gRPC StreamEvents provides the main chronology. In an active, authorized session with Eval available, a fixed native Lua handler can also collect combat-critical events through a bounded ring. In observe mode the resident does not install or poll this handler. It is not a complete
 world-state database, interpretation layer, or campaign memory.
 
 ## Commands
@@ -14,8 +12,8 @@ world-state database, interpretation layer, or campaign memory.
   type.
 - **query**: apply fixed inclusive mission-time bounds, event-type filtering,
   identity/coalition/source filters, `after_id`, and a bounded limit.
-- **combat**: return one compact combat chronology with explicit provenance
-  and conservative attribution labels.
+- **combat** returns compact combat chronology with provenance and conservative attribution labels.
+- **boundary** reads the committed high-water mark. **wait** can return matching existing records after an ID. **cancel** targets a wait ID. For new events plus sample conditions see [watch wait](../../../docs/workflows.md#wait-for-changes).
 
 The normal Agent interface does not accept a session selector or raw SQL.
 
@@ -52,6 +50,12 @@ Also check `status.native_combat`:
 - queue gaps or overwrites mean native chronology may be incomplete;
 - unavailable Eval disables this redundant path without deleting the existing
   StreamEvents path.
+
+## Interpretation across sources
+
+Use `(session_id, id)` to match an event across pages and exports. Equal simulation times are common in a burst. A time-sorted debrief and an ascending ledger query can order tied records differently. Keep every distinct ID. Check the source and initiator before assigning credit. A hit on scenery can lack a shooter.
+
+Track `runway_touch` and `runway_takeoff` separately from `land` and `takeoff`. Contact can start and end between two samples, and one sample with `in_air=false` cannot establish a completed landing. Preserve disagreements in the debrief.
 
 ## Data semantics
 

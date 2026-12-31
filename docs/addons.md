@@ -2,7 +2,28 @@
 
 Install from a local folder or a single-package ZIP. Review the author, license, declared effects, code and dependency versions. A digest identifies bytes. Executable packages run with local Python privileges. The SDK provides cooperative ownership and cancellation, without an OS sandbox. Keep the workspace private.
 
+## Discover, review and update
+
+From Core 2.1, use `sh start.sh fetch` once for a new Git checkout. A joint distribution already includes the catalog. On PowerShell use `.\start.bat` instead of `sh start.sh`. [Find the right guide](skills.md) before deciding to activate anything.
+
+```sh
+sh start.sh addons source
+sh start.sh addons read knowledge.flight
+sh start.sh use knowledge.flight
+sh start.sh examples list
+```
+
+Enter the displayed package ID only after review. Cancelling leaves a newly imported snapshot disabled. If a snapshot already exists, `use` plans that installed version. It does not silently replace it from the catalog.
+
+Use `find` and `addons source` for a read-only inventory. `addons read ID` reads indexed guides without loading code, preferring the local snapshot. Use `official=true` to select the collection copy. The optional manifest field `discovery` holds keywords, operations mapped to arrays of input names, a fallback and an exit instruction. Code still validates its actual input. Unlisted packages can be inspected and imported by absolute path.
+
+`python start.py use ID` stages a missing selection and prompts for review of the actual plan. For a noninteractive integration, inspect and import by ID, install any missing providers, call plan and pass the reviewed approval value to enable with the same provider choices. Existing trust and trust_dependencies digests remain supported. A new digest or changed provider invalidates the previous plan. Inspect installed packages separately when a development tree differs from the bundled collection. No directory scan starts a provider.
+
+Disable dependents and clean instances before an import with replace=true. Review the new plan. To revert, disable and clean first, then supply id and the previous rollback_digest as digest to addons rollback. It restores one disabled, untrusted snapshot. A previous link becomes a snapshot. Removing from the registry preserves the source tree. Runtime plugins retain their API 1 contract. Move shareable code to a manifest with explicit host effects and teardown. For an external script, use the installed [Python client](workflows.md).
+
 ## From a scratch script to a reusable package
+
+For a ready-to-run echo provider add `"kind":"runtime"` to the init request below. It creates a manifest, plugin.py and a guide. Pack the directory and import the ZIP in another workspace. Use the default content template for the manual tutorial below.
 
 Start with a one-off calculation in runtime/v2/workspace. For example, a small Python helper converting a positive number of knots to metres per second can be shared without the mission file or any credentials. Run from the Core checkout. Choose unused paths.
 
@@ -52,7 +73,7 @@ harness_cli --args-json '{"id":"lesson.convert"}' addons remove
 harness_cli --args-json '{"path":"lesson.zip"}' addons import
 ```
 
-Replace REVIEWED_DIGEST after reading the plan. Inspect a fresh import and approve it separately. Use link for development. A changed source requires disabling and linking again with replace=true. Import uses a snapshot and preserves the original. List and plan read the index. Loading verifies declared files again. Never run installation from a package description or import code to discover metadata. Restart after updating active resident code.
+The example uses the single-package trust field. Replace REVIEWED_DIGEST with the reviewed package digest from the plan. For dependency plans prefer the complete `approval` value. Inspect a fresh import and approve it separately. Use link for development. A changed source requires disabling and linking again with replace=true. Import uses a snapshot and preserves the original. List and plan read the index. Loading verifies declared files again. Never run installation from a package description or import code to discover metadata. Restart after updating active resident code.
 
 ## Dependencies, resources and cleanup
 
@@ -64,6 +85,12 @@ Replace REVIEWED_DIGEST after reading the plan. Inspect a fresh import and appro
 - Supply a new top-level guard to `addons cleanup` or `addons disable` when removing an owned menu with explicit player permission. An interrupted owner with outstanding mission objects stays visible as `cleanup_required`. Control never fabricates a cleanup grant.
 - Provide cleanup(host) for instance resources. Stop local callbacks first. Remove owned mission objects only under current authority. Call addons cleanup with id and instance before disabling when needed. Inspect disabled, cleanup_failed, restart_required and mission_reload_required. Use a player-controlled reload for remaining independent Lua. Disable dependents first. Removal unregisters a package and preserves original files, evidence and snapshots.
 - Declare every relative resource in files, skills or examples. Export only approved UTF-8 text and source, within 512 files, 8 MiB per member and 32 MiB total. Use separate instructions for retrieving external binaries. Review the returned digest and hashes and inspect the archive manually for personal information before sharing.
+
+## Sharing a flight-tested scenario · 分享经过实飞的剧本
+
+For a scenario in the official collection, start from a version the pilot has flown and is happy to share. Keep the original private. Include the brief, player roles, required modules, decisions, exit path and the conditions actually observed in DCS. Identify anything that depended on a particular version or an optional service. Use only assets you can redistribute.
+
+在实机飞过、体验达到预期后，再把剧本整理成公开示例。写清楚玩家能做什么、如何进入和退出、哪些结果已经实测。日常回归用的小任务保留在测试目录。`examples list` 也会列出已启用的技能和操作指南，可按 `kind` 区分。
 
 ## Another transport
 

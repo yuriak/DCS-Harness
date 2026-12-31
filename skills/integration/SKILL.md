@@ -24,10 +24,12 @@ External agent
                       -> MIST, if the mission loaded it
                       -> MOOSE, if the mission loaded it
 
-Offline mission authoring and validation
-  -> pydcs -> candidate .miz
-  -> Human DCS Mission Editor review -> final .miz
-  -> pydcs read-only final validation
+Offline mission files
+  -> mission overview -> inspect a literal table without running mission code
+  -> mission edit -> change existing scalars in a new copy
+  -> mission create or custom pydcs -> build a new candidate
+  -> optional Mission Editor changes -> mission diff and mission verify
+  -> selected file -> separate live preflight
 
 Static Lua authoring help
   -> dcs-lua-definitions
@@ -45,17 +47,17 @@ Do not treat these layers as interchangeable. In particular, pydcs and dcs-lua-d
    trajectory questions; do not replace it with shell sleeps and point reads.
 3. Prefer another typed Harness or DCS-gRPC operation when it already
    expresses the required live action or query.
-4. Use CustomService.Eval for a narrowly scoped live capability that is only
+4. Follow the [control guide](../operation/references/control.md) before using CustomService.Eval for a narrowly scoped live capability that is only
    available in mission-side Lua.
 5. Use native DCS Lua for simple simulator facts and actions.
 6. Use MIST for mission utilities, databases, scheduling, routing, and
    table-oriented helpers when the mission loads MIST.
 7. Use MOOSE for complex, persistent, object-oriented mission orchestration
    when the mission loads MOOSE.
-8. Use pydcs for pre-mission `.miz` creation, structured edits, static mission
-   inspection, and read-only validation of the Human-approved final mission
-   before DCS loads it. Read the mission-authoring reference before deciding
-   what belongs offline versus in live directing.
+8. Start with the [mission commands](../../docs/authoring.md) for an existing archive,
+   air start, comparison or structural check. Use pinned pydcs directly for
+   construction beyond these commands. Preserve the original and verify the selected copy.
+
 9. Use dcs-lua-definitions for editor assistance and API discovery, then
    verify behavior against the running DCS version and pinned runtime sources.
 

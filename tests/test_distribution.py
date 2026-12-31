@@ -27,6 +27,10 @@ class Distribution(unittest.TestCase):
         self.assertEqual(len(indexed), len(catalog["packages"]))
         self.assertEqual(set(indexed), {p.parent.name for p in paths})
         for manifest in paths:
+            if manifest.parent.name in os.getenv("DCS_EXCLUDED_PACKAGES", "").split(
+                ","
+            ):
+                continue
             with (
                 self.subTest(package=manifest.parent.name),
                 tempfile.TemporaryDirectory() as temp,

@@ -3,6 +3,12 @@
 Use this reference when deciding what evidence proves a current fact or the
 effect of a live action.
 
+Use `session refresh` to recheck the current attachment. For conditions over
+time, [wait for changes](../../../docs/workflows.md#wait-for-changes) with
+`watch wait` and inspect gaps, clocks and sample age. For a supported guarded
+operation, use `control verify` with the original `operation_id`. A subsequent
+match establishes the observed condition. Causality needs separate evidence.
+
 ## Evidence has different meanings
 
 **[project convention]** Keep these surfaces distinct:

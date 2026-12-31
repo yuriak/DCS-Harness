@@ -24,43 +24,65 @@ function render(){
     button(row,"断开 Disconnect",()=>act("disconnect",{binding_id:b.binding_id,generation:b.generation}))
   }
   for(const d of a.deliveries.slice(0,8))node($("agent"),"article",[d.source,d.count,d.method,d.attempt,d.reason,d.state].filter(Boolean).join(" · "));
-  show($("agent"),a);
+  $("delivery").replaceChildren();show($("delivery"),a);
   $("addons").replaceChildren();
   for(const p of state.addons){
     const row=node($("addons"),"article",p.title+" · "+p.version+" / "+p.state);node(row,"p",[p.id,...p.requires,...p.owners,...p.dependents].join(" · "));
+    if(p.discovery?.exit)node(row,"p",p.discovery.exit);
     button(row,"预览 Plan",()=>act("plan",{id:p.id},row));
     button(row,"CLI",()=>copy('python tools/src/py/dcs_harness.py --args-json \x27'+JSON.stringify({id:p.id})+'\x27 addons plan'));
     if(p.trusted)button(row,p.enabled?"停用 Disable":"启用 Enable",()=>act(p.enabled?"disable":"enable",{id:p.id,digest:p.digest}))
   }
-  if(!state.addons.length)node($("addons"),"p","尚未导入 · Use addons inspect in CLI");
+  if(state.collection?.items.length){
+    const list=node($("addons"),"details","");
+    node(list,"summary","可选扩展 · Available ("+state.collection.kind+")");
+    for(const item of state.collection.items)node(list,"p",item.id+" · "+item.title);
+    node(list,"p","使用 find 查找指南 · Inspect and import from CLI")
+  }
   for(const [id,value] of [["diff",state.mission],["diagnostics",state.diagnostics]]){$(id).replaceChildren();show($(id),value)}
   activity();
 }
 async function act(action,extra={},row){
   if(action==="resume"&&!confirm("复核并继续本局有效的自动化？ Resume workspace "+state.session.session_epoch+"?"))return;
-  if(!live&&!["pause","takeover","stop"].includes(action))return;
+  if(!live || Date.now()>=deadline)return unavailable();
   const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),4000);
   $("notice").textContent=action+" …";
   try{
     const response=await fetch("/ui/action",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({action,...extra}),signal:controller.signal});
+    if(!response.ok) throw Error();
     const r=await response.json();
     $("notice").textContent=r.ok?action+" · "+(r.data.state||r.data.mode||"OK"):r.error.code+" / "+r.error.message;
     if(row&&r.ok){show(row,r.data);return}
-  }catch{ $("notice").textContent="未收到确认 · Unconfirmed. CLI control status / takeover" }
+  }catch{ unavailable();$("notice").textContent=action+" 未确认 · Unconfirmed. Check CLI control status" }
   finally{clearTimeout(limit)}
   refresh();
 }
-let pending=false,lastUpdate=0;
-setInterval(()=>{if(performance.now()-lastUpdate>5000)$("resume").disabled=true},500);
+let pending=false,lastUpdate=0,deadline=0;
+function unavailable(){
+  live=false;cursor="";
+  document.querySelectorAll("nav button,#addons button,#agent button,#mute,#resume").forEach(b=>b.disabled=true);
+  $("access").hidden=false;
+  $("access").textContent="控制失联或授权已过期 · Controls offline. 重新打开 Run ui start. 接管 Take over: python tools/src/py/dcs_harness.py --backend server control takeover";
+}
+setInterval(()=>{
+  if(live && (performance.now()-lastUpdate>5000 || Date.now()>=deadline))unavailable();
+},250);
 async function refresh(){
   clearTimeout(timer);if(pending)return;pending=true;
   try{
+    const sent=Date.now();
     const res=await fetch("/ui/state?cursor="+cursor,{headers,signal:AbortSignal.timeout(4000)});
-    const page=await res.json();if(page.api!==2)throw Error();
+    const page=await res.json();if(!res.ok || page.api!==2)throw Error();
+    deadline=sent+1000*(page.remaining_s??5);
+    if(deadline<=Date.now())throw Error();
+    const warn=page.remaining_s<=120;
+    $("access").hidden=!warn;
+    if(warn)$("access").textContent="授权将过期 · "+page.remaining_s+" s. Run ui start and reopen / 重新打开面板";
+    document.querySelectorAll("nav button").forEach(b=>b.disabled=false);
     lastUpdate=performance.now();cursor=page.cursor;Object.assign(state,page.delta);live=true;delay=1600;
     $("clock").textContent="更新 "+new Date(page.updated*1000).toLocaleTimeString();render();
   }catch{
-    live=false;document.querySelectorAll("#addons button,#agent button,#mute").forEach(b=>b.disabled=true);delay=Math.min(16000,delay*2);$("resume").disabled=true;
+    unavailable();delay=Math.min(16000,delay*2);$("resume").disabled=true;
     $("clock").textContent="失联 Stale · "+($("clock").textContent.split(" · ").pop());cursor="";
   }finally{document.body.classList.toggle("lost",!live);pending=false;timer=setTimeout(refresh,delay)}
 }

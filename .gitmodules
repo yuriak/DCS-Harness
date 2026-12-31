@@ -13,3 +13,6 @@
 [submodule "third_party/dcs-lua-definitions"]
 	path = third_party/dcs-lua-definitions
 	url = https://github.com/omltcat/dcs-lua-definitions.git
+[submodule "addons"]
+	path = addons
+	url = https://github.com/yuriak/DCS-Harness-Addons.git

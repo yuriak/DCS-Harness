@@ -38,6 +38,9 @@ class Panel:
         rt = self.runtime
         session = rt.control.snapshot()
         inventory = rt.addons.invoke("list", {})
+        from .sources import source
+
+        _, origin, catalog = source(rt.repository_root)
         safe_packages = []
         for row in inventory["addons"]:
             safe_packages.append(
@@ -81,6 +84,14 @@ class Panel:
             "session": session,
             "agent": agent,
             "addons": safe_packages,
+            "collection": {
+                "kind": origin["kind"],
+                "items": [
+                    dict(id=i["id"], title=i["title"])
+                    for i in catalog
+                    if i["id"] not in rt.addons.records
+                ],
+            },
             "mission": rt.artifact_summary,
             "activity": facts
             + [{**op, "source": "operations"} for op in reversed(ops)],
@@ -112,6 +123,7 @@ class Panel:
                 "api": 2,
                 "cursor": version,
                 "updated": time.time(),
+                "remaining_s": max(0, int(self.until - time.monotonic())),
                 "delta": {k: v for k, v in sections.items() if previous.get(k) != v},
             }
 

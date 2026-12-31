@@ -4,8 +4,10 @@ Use this registry when focused Harness references do not answer a DCS,
 DCS-gRPC, MIST, MOOSE, pydcs, or Lua API question. It is a source map, not a
 vendored manual, search index, embedding database, or simulator truth store.
 
-Revision values below describe the repository pins inspected on 2026-08-30.
-Recheck `git submodule status` before relying on them after an update.
+Check [the selected revisions](../../../tools/upstream.json) and `git submodule status`
+in a checkout, or `distribution.json` in a bundle. The bundle includes pydcs
+and DCS-gRPC sources. Optional Lua submodules may be absent. Always check
+which libraries the current mission actually loaded.
 
 ## Pinned local sources
 

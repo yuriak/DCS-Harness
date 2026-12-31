@@ -1,4 +1,4 @@
-# 1.x → 2.0 migration · 迁移
+# 1.x → 2.0 → 2.1 migration · 迁移
 
 Use a separate Core checkout for rollback. Keep any local edits and all user files. Stop the previous writer before connecting another one to DCS. A local lock protects one checkout on one host. It cannot coordinate another checkout, a native Windows writer alongside WSL, or a separate mission script.
 
@@ -14,16 +14,13 @@ Use a separate Core checkout for rollback. Keep any local edits and all user fil
 | Built-in director instructions | Optional game.director package | Discover its skill through examples list |
 | Older pydcs and tolerant workarounds | Pinned c6e16c8, literal data inspection plus isolated object readback | Preserve original .miz, compare newly named copies |
 
-## Source preparation
+## 2.0 to 2.1
 
-For a clean checkout containing the committed 2.0 gitlink use `git submodule update --init third_party/pydcs third_party/dcs-grpc` for the development or full profile. Before the gitlink is committed, a recursive update against 1.x can restore e20f328. In a fresh copy initialize only missing submodules, check `git -C third_party/pydcs status --short` and preserve any local work. On a clean checkout select the exact candidate with the commands below. Skip this step when already at that revision.
+The public Core API remains 2 and the Addon manifest remains 1. Prepare a new folder for a reversible migration. Stop the old writer with its original CLI before changing the live connection. The 2.1 CLI rejects a resident from another build. An older source tree may keep its own installed snapshots. Do not transplant the runtime registry or active grants. Recheck each executable package and reattach to the actual mission.
 
-```sh
-git -C third_party/pydcs fetch origin c6e16c862faf8063daff190a2495f3d3f60ad11e
-git -C third_party/pydcs switch --detach c6e16c862faf8063daff190a2495f3d3f60ad11e
-sh setup.sh --profile author
-python3 tools/src/py/dcs_harness.py --backend direct doctor
-```
+Use `sh start.sh fetch author` or `start.bat fetch author` in a Git checkout to initialize missing Addons and pydcs. Use development to include the RPC sources too. Fetch preserves nonempty directories. Inspect `git status`, `git -C addons status` and `addons source` before updating a clean checkout with `git pull --ff-only` and `git submodule update --init -- addons`. A release bundle already contains its sources. Unpack a new one alongside the previous version. Re-run setup with the desired profile after changing versions.
+
+A legacy sibling or .local copy remains a fallback. Select a development source explicitly with DCS_HARNESS_ADDONS, an absolute path to its catalog folder. Restart the resident for environment changes. A different source never replaces installed snapshots automatically. Preserve local developments on their own branch.
 
 Setup does not import the legacy environment. Choose one OS to own the venv and resident. From WSL supply mounted paths to setup. Use --windows-profile, --windows-share and --local-share for explicit host mapping metadata when needed. These values never grant permission to restart DCS or change a profile. A successful live setup preserves an existing v2 client host unless overridden. Restart the resident after changing code, bindings or configuration.
 
@@ -31,4 +28,6 @@ Setup does not import the legacy environment. Choose one OS to own the venv and 
 
 Check owners with addons list. End standalone Lua through its own control, clean each instance while authorized, disconnect bridges and disable packages in reverse dependency order. Use control takeover immediately for emergencies. Check outstanding operations and retained menus before resuming or reloading. Stop UI and resident as documented in [control](../skills/operation/references/control.md). Use the previous checkout with its original interpreter and config for rollback. Keep v2 evidence and approved copies separately. Do not delete runtime trees, player assets, external tools or account configuration during migration.
 
-中文操作要点：在新工作区准备所需模块，旧版工作区保留作回退。当前未提交候选的 pydcs 指针只存在于工作树，递归更新可能切回旧版。先确认没有用户修改，再按上面的命令选择版本。安装器不自动迁移旧配置。手工确认端点、映射和已有任务，按需复制已审核的脚本与笔记。切换前先停止旧写入方。回退时先接管并核对残留，关闭新驻留进程，再回到原工作区。不要复制密钥或合并不同局的证据。
+The 2.1 collection retires `examples.weather-remix`. An existing snapshot remains local. Review and disable it if no longer needed. For custom flights see the [skill index](skills.md). The original mission builders are kept only as test inputs under `addons/tests/fixtures/`.
+
+中文操作要点请见[双语工作流](workflows.md)。新目录安装并保留旧目录，以便回退。Windows 与 WSL 使用各自的环境。切换前用旧版入口停止旧写入方。保留原始任务、历史档案和外置扩展，按需复制已审核的脚本与笔记。回退前先接管并核对残留，关闭新驻留进程。不要迁移活动授权、密钥或合并不同局的证据。

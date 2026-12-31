@@ -1,4 +1,4 @@
-# Dependency decisions · 2.0.0rc1
+# Dependency decisions · 2.1.0rc1
 
 The direct Python requirements come from PyPI. [pyproject.toml](../pyproject.toml) selects the environment, [setup](../tools/src/py/setup.py) adds the local pydcs checkout and a fixed pyproj. [Source metadata](../tools/upstream.json) records Git revisions and tree hashes. Package versions are direct pins. Transitive dependencies and platform wheels must be captured in the actual acceptance environment.
 
@@ -9,6 +9,7 @@ The direct Python requirements come from PyPI. [pyproject.toml](../pyproject.tom
 | jsonschema | 4.23.0 | Core, declarative package checks | MIT |
 | lark | 1.2.2 | Core, literal Lua tables without executing a mission | MIT |
 | pydcs | 1.0.0 at c6e16c8 | Author, replaces e20f328 for object readback and refreshed catalogs | LGPL-3.0-or-later |
+| websockets | 15.0.1 | Codex extra and development socket fixture | BSD-3-Clause |
 | pyproj | 3.8.0 | Author, projection dependency and catalog build | MIT |
 | grpcio and grpcio-tools | 1.73.1 | Live or development, shared unary client and isolated descriptor generation | Apache-2.0 |
 | protobuf | 6.31.1 | Live or development, generated message compatibility | BSD-3-Clause |

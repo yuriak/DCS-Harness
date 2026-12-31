@@ -165,6 +165,40 @@
         "minLength": 1,
         "maxLength": 240
       }
+    },
+    "discovery": {
+      "type": "object",
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "maxItems": 512,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "operations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 512,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          }
+        },
+        "fallback": {
+          "type": "string"
+        },
+        "exit": {
+          "type": "string"
+        }
+      }
     }
   }
 }

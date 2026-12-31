@@ -6,6 +6,15 @@ DCS-gRPC runs on the DCS side and exposes live mission capabilities over gRPC. D
 
 DCS-Harness exposes those capabilities through its CLI and loopback resident HTTP server. It does not launch, embed, own, or supervise the DCS-side DCS-gRPC server or its lifecycle. Prefer a typed RPC when one already models the desired operation.
 
+## Check the installed server
+
+Use `grpc services` and `grpc describe` to inspect the generated client.
+The installed hook can differ. A comparison of DCS-gRPC 0.8.1 with the
+9bb12cf pin found 94 shared RPCs. `UnitService.GetSensors` and
+`WorldService.SearchObjects` appeared only in the pinned sources.
+Check availability on the selected installation before relying on either.
+A generated method alone cannot establish support on the server.
+
 ## Two live paths
 
 ### Typed RPCs

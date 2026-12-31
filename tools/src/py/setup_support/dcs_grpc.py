@@ -103,7 +103,9 @@ def _parse_config(
         host = host_match.group(1)
     elif re.search(r"(?m)^\s*(?:GRPC\.)?host\s*=", content):
         diagnostics.append(
-            Diagnostic("grpc_config_host", "warning", "Could not parse configured gRPC host.")
+            Diagnostic(
+                "grpc_config_host", "warning", "Could not parse configured gRPC host."
+            )
         )
 
     if port_match:
@@ -118,7 +120,9 @@ def _parse_config(
             )
     elif re.search(r"(?m)^\s*(?:GRPC\.)?port\s*=", content):
         diagnostics.append(
-            Diagnostic("grpc_config_port", "error", "Could not parse configured gRPC port.")
+            Diagnostic(
+                "grpc_config_port", "error", "Could not parse configured gRPC port."
+            )
         )
 
     if eval_match:
@@ -232,7 +236,9 @@ def inspect_dcs_grpc(
     config_file = saved_games_dir / "Config" / "dcs-grpc.lua"
 
     required_lua_files = ("grpc-mission.lua", "grpc-hook.lua", "grpc.lua")
-    missing_lua_files = [name for name in required_lua_files if not (lua_dir / name).is_file()]
+    missing_lua_files = [
+        name for name in required_lua_files if not (lua_dir / name).is_file()
+    ]
     if missing_lua_files:
         diagnostics.append(
             Diagnostic(
@@ -243,12 +249,16 @@ def inspect_dcs_grpc(
         )
     else:
         diagnostics.append(
-            Diagnostic("grpc_lua_install", "ok", f"Found DCS-gRPC Lua files in {lua_dir}.")
+            Diagnostic(
+                "grpc_lua_install", "ok", f"Found DCS-gRPC Lua files in {lua_dir}."
+            )
         )
 
     if hook_file.is_file():
         diagnostics.append(
-            Diagnostic("grpc_hook_install", "ok", f"Found DCS-gRPC hook loader: {hook_file}")
+            Diagnostic(
+                "grpc_hook_install", "ok", f"Found DCS-gRPC hook loader: {hook_file}"
+            )
         )
     else:
         diagnostics.append(
@@ -280,7 +290,9 @@ def inspect_dcs_grpc(
     version = _read_version(lua_dir / "version.lua")
     if version:
         diagnostics.append(
-            Diagnostic("grpc_version", "ok", f"Installed DCS-gRPC version is {version}.")
+            Diagnostic(
+                "grpc_version", "ok", f"Installed DCS-gRPC version is {version}."
+            )
         )
     else:
         diagnostics.append(
@@ -332,7 +344,12 @@ def inspect_dcs_grpc(
         )
 
     upstream_version = _read_version(
-        repository_root / "third_party" / "dcs-grpc" / "lua" / "DCS-gRPC" / "version.lua"
+        repository_root
+        / "third_party"
+        / "dcs-grpc"
+        / "lua"
+        / "DCS-gRPC"
+        / "version.lua"
     )
     if (
         proto_source_kind == "submodule"
@@ -399,10 +416,8 @@ def _validate_generated_imports(
                 f"dcs_grpc.{module_base}_pb2_grpc",
             )
         )
-    statement = (
-        "import sys; "
-        f"sys.path.insert(0, {str(output_dir)!r}); "
-        + "; ".join(f"import {module}" for module in modules)
+    statement = f"import sys; sys.path.insert(0, {str(output_dir)!r}); " + "; ".join(
+        f"import {module}" for module in modules
     )
     completed = subprocess.run(
         [str(python_executable), "-c", statement],
@@ -463,7 +478,9 @@ def prepare_bindings(
         fingerprint = _proto_fingerprint(inspection.proto_source, python_executable)
     except OSError as error:
         return [
-            Diagnostic("grpc_bindings", "error", f"Could not fingerprint proto files: {error}")
+            Diagnostic(
+                "grpc_bindings", "error", f"Could not fingerprint proto files: {error}"
+            )
         ]
 
     metadata_file = output_dir / ".generation.json"
@@ -493,16 +510,20 @@ def prepare_bindings(
         str(python_executable),
         "-m",
         "grpc_tools.protoc",
-        f"-I{inspection.proto_source}",
+        "-I.",
         f"--python_out={package_root}",
         f"--grpc_python_out={package_root}",
-        *(str(path) for path in proto_files),
+        *(path.as_posix() for path in proto_files),
     ]
     completed = subprocess.run(command, cwd=inspection.proto_source, check=False)
     if completed.returncode != 0:
         shutil.rmtree(temporary_dir, ignore_errors=True)
         return [
-            Diagnostic("grpc_bindings", "error", "grpc_tools.protoc failed to generate bindings.")
+            Diagnostic(
+                "grpc_bindings",
+                "error",
+                "grpc_tools.protoc failed to generate bindings.",
+            )
         ]
 
     try:

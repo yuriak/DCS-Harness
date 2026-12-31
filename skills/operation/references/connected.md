@@ -4,6 +4,8 @@ Use the player's interactive client. Without an enabled bridge the exact same
 subscriptions work in Passive. No process starts a model on the player's behalf.
 A wait can return a batch in the current turn. It cannot start another turn.
 
+For a simple change alert without a subscription, use [watch wait](../../../docs/workflows.md#wait-for-changes). Its inbox selector only returns references. `inbox wait` and `inbox claim` acquire a lease. Pick the [client-specific guide](../../../docs/skills.md) only when a player requests integration.
+
 ## Quick start
 
 Run these from Core. Replace 42 with the current session epoch from attach.
@@ -61,7 +63,7 @@ The F10 filter is local to that owner. Hardware group IDs can use scope_id.
 {"owner":"practice.lesson/r1","session_epoch":"42","source":"timer","clock":"monotonic","delay_s":15}
 ~~~
 
-For a one-shot area crossing have a trusted mission script set a flag on entry.
+For a sampled area crossing, use `watch wait` with `sample.field="distance_m"`, local `x_m` and `z_m`, a radius as `threshold` and `edge="fall"`. Allow for movement between captures. If a persistent mission-side flag is required instead, a trusted script can set one on entry.
 The example below uses DCS horizontal x,z in metres. Execute it only after
 the player grants live writes. Remove the scheduled function on cancellation.
 

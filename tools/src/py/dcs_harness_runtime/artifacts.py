@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import json
 import os
 import re
@@ -102,7 +103,37 @@ def _create(runtime, args, path):
     if path.exists() or path.is_symlink():
         raise FileExistsError(path.name)
     aircraft = args.get("aircraft", "Su-27")
-    country = COUNTRIES[aircraft]
+    country = args.get("country", COUNTRIES.get(aircraft))
+    if not country:
+        raise ValueError("Specify a pydcs country for this aircraft.")
+    skill = args.get("skill", "Player")
+    group_name = args.get("group", "TestFlight")
+    terrain = args.get("terrain", "Caucasus")
+    if (
+        skill not in ("Player", "Client")
+        or not isinstance(group_name, str)
+        or not group_name.strip()
+    ):
+        raise ValueError("Select Player or Client and a group name.")
+    if terrain != "Caucasus" and "start" not in args:
+        raise ValueError("Specify start for this terrain.")
+    start = args.get("start", dict(x=-280000, y=680000, alt=4000, speed=220))
+    points = args.get("waypoints", [{**start, "x": start["x"] + 20000}])
+    if not isinstance(points, list) or not 1 <= len(points) <= 64:
+        raise ValueError("Specify 1–64 waypoints.")
+    for point in (start, *points):
+        if (
+            set(point) != {"x", "y", "alt", "speed"}
+            or not all(
+                type(v) in (float, int) and math.isfinite(v) for v in point.values()
+            )
+            or point["speed"] <= 0
+            or point["alt"] <= 0
+        ):
+            raise ValueError("Provide x, y, positive alt in metres and speed in m/s.")
+    temperature = args.get("temperature", 20)
+    if type(temperature) not in (float, int) or not -60 <= temperature <= 60:
+        raise ValueError("Temperature outside supported range.")
     count = args.get("count", 1)
     if type(count) is not int or not 1 <= count <= 4:
         raise ValueError("count must be an integer from 1 through 4")
@@ -135,13 +166,23 @@ def _create(runtime, args, path):
             )
     scripts = ["first.lua", "second.lua"] if args.get("markers") else []
     spec = dict(
-        country=country, aircraft=aircraft, count=count, pylons=pylons, scripts=scripts
+        country=country,
+        aircraft=aircraft,
+        count=count,
+        pylons=pylons,
+        scripts=scripts,
+        skill=skill,
+        group=group_name,
+        start=start,
+        waypoints=points,
+        terrain=terrain,
+        temperature=temperature,
     )
     group = dict(
-        name="TestFlight",
+        name=group_name,
         unit_types={aircraft: count},
         unit_count=count,
-        route={"point_count": 2},
+        route={"point_count": len(points) + 1},
     )
     if pylons is not None:
         group["payload"] = pylons
@@ -159,16 +200,17 @@ def _create(runtime, args, path):
     players = slots(archive)
     expected = dict(
         type=aircraft,
-        skill="Player",
-        x=-280000,
-        y=680000,
-        alt=4000,
-        speed=220,
-        side="blue" if country == "USA" else "red",
+        skill=skill,
+        **start,
     )
     if (
-        len(players) != 1
-        or any(players[0].get(k) != v for k, v in expected.items())
+        len(players) != (count if skill == "Client" else 1)
+        or any(
+            not math.isclose(players[0].get(k), v, abs_tol=0.01)
+            if isinstance(v, (int, float))
+            else players[0].get(k) != v
+            for k, v in expected.items()
+        )
         or archive["missing"]
         or archive["opaque"]
         or startup_comparison(archive, contract)
@@ -267,6 +309,13 @@ def verify(runtime, command, args):
         extra = set(args) - {
             "output",
             "aircraft",
+            "country",
+            "start",
+            "waypoints",
+            "skill",
+            "group",
+            "terrain",
+            "temperature",
             "markers",
             "count",
             "stores",
@@ -394,14 +443,30 @@ def verify(runtime, command, args):
         "live": "skipped",
     }
     mission = archive["tables"].get("mission", {})
+    blocked = [name for name, status in checks.items() if status == "fail"]
+    uncertain = [
+        name for name, status in checks.items() if status in ("unknown", "unavailable")
+    ]
     report = dict(
+        outcome=dict(
+            status="fail"
+            if blocked
+            else "unknown"
+            if uncertain
+            else "pass"
+            if status == "pass"
+            else "inspected",
+            failed=blocked,
+            unknown=uncertain,
+            live_verified=False,
+        ),
         schema=1,
         artifact_id=uuid.uuid4().hex,
         created_at=time.time(),
         parent_digest=parent_sha,
         output_digest=sha,
         tool="pydcs" if generated else args.get("tool", "harness"),
-        version=objects.get("version") if generated else args.get("version", "2.0"),
+        version=objects.get("version") if generated else args.get("version", "2.1"),
         changes_requested=allow,
         derived_members=policies,
         derived_changes=derived,
@@ -433,6 +498,10 @@ def verify(runtime, command, args):
 
 def invoke(runtime, plugin, command, args):
     try:
+        if plugin == "mission" and command in ("overview", "edit"):
+            from .scenario import overview, edit
+
+            return overview(runtime, args) if command == "overview" else edit(args)
         if plugin == "mission" and command in (
             "inspect",
             "create",

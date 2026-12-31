@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="panel" content="__CSRF__"><title>DCS Harness · Control</title><link rel="stylesheet" href="panel.css"><script src="panel.js" defer></script></head>
 <body><header><div class="line"><strong><i></i>DCS HARNESS <small>/ 02</small></strong><span id="clock">连接中 · Connecting</span></div>
-<nav><button id="pause">暂停自动化 Pause</button><button id="takeover">接管 Take over</button><button id="stop">停止 Stop</button></nav><output role="status" id="notice"></output></header>
-<main><section class="overview"><h1 id="mission">等待任务 · No mission</h1><div class="line" id="summary"></div><div id="details"></div><div class="line"><button id="resume" disabled>确认恢复 Resume</button><button id="mute">静音 Mute</button></div>
-<p>静音仅抑制提醒。暂停自动化不会暂停模拟，已发送的请求可能继续。独立脚本请用 End challenge 或重载任务。<br>External tools and standalone Lua may continue.</p></section>
-<section><h2>通知 · Agent & inbox</h2><div id="agent"></div></section>
+<nav><button disabled id="pause">暂停自动化 Pause</button><button disabled id="takeover">接管 Take over</button><button disabled id="stop">停止 Stop</button></nav><div id="access" role="alert" hidden></div><output role="status" id="notice"></output></header>
+<main><section class="overview"><h1 id="mission">等待任务 · No mission</h1><div class="line" id="summary"></div><details><summary>现场详情 · Session</summary><div id="details"></div></details><div class="line"><button id="resume" disabled>确认恢复 Resume</button><button id="mute">静音 Mute</button></div>
+<p>静音仅抑制提醒。暂停自动化不会暂停模拟，已发送的请求可能继续。请按各扩展的退出说明停止独立脚本。<br>External tools and standalone Lua may continue.</p></section>
+<section><h2>通知 · Agent & inbox</h2><div id="agent"></div><details><summary>投递明细 · Deliveries</summary><div id="delivery"></div></details></section>
 <section><h2>扩展 · Addons</h2><div id="addons"></div></section>
 <section><h2>交接 · Mission changes</h2><div id="diff"></div></section>
 <section><h2>近期活动 · Activity</h2><input id="filter" placeholder="来源或实例 · Source or owner"><div id="activity"></div></section>
-<section><h2>诊断 · Diagnostics</h2><div id="diagnostics"></div><button id="copy">复制摘要 Copy summary</button><button id="reload">刷新 Refresh</button><p>手动接管 · From CLI<br><code>python tools/src/py/dcs_harness.py control takeover</code></p></section></main></body></html>
+<section><h2>诊断 · Diagnostics</h2><div id="diagnostics"></div><button id="copy">复制摘要 Copy summary</button><button id="reload">刷新 Refresh</button><p>手动接管 · From CLI<br><code>python tools/src/py/dcs_harness.py --backend server control takeover</code></p></section></main></body></html>

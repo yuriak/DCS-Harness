@@ -12,37 +12,25 @@ and mission substrate. It is neither a player-only container nor a fully
 scripted story. Dynamic generation should serve dynamic intent, not replace
 stable offline authoring merely because live spawning is possible.
 
-**[project convention]** Keep mission-specific authoring scripts and outputs
-under `runtime/v2/workspace/`. Use pinned pydcs directly until repeated work
-establishes a small, scenario-independent capability worth reviewing for
-durable Harness code.
+Keep private scripts and new files under `runtime/v2/workspace/`. Use the
+[authoring guide](../../../docs/authoring.md) to choose a tool and profile.
 
 ## Mission lifecycle
 
-**[project convention]** Use these boundaries in order:
-
-~~~text
-Scenario and Human intent
-  -> Agent authors candidate .miz offline
-  -> Human reviews, edits, and saves in DCS Mission Editor
-  -> Human-approved final .miz
-  -> Agent reloads final .miz for read-only validation
-  -> task-local Mission Contract accepted
-  -> Human launches mission
-  -> Agent performs live preflight
-  -> READY
-  -> Human begins operation
-  -> live directing loop
-~~~
-
-Each boundary establishes something different:
-
-- Offline acceptance establishes what the mission definition contains.
-- Human acceptance establishes which mission file is approved for launch.
-- Live acceptance establishes what DCS actually loaded and what behavior is
-  currently occurring.
-
-Do not collapse these into one save/load success condition.
+1. Inspect an existing file with `mission overview`. Check slots, activation
+   and startup resources. An opaque script is an unknown.
+2. For a small change to an existing scalar, pass the parent digest to
+   `mission edit` and write a fresh copy. For a new air start, try `mission create`.
+   Use pinned pydcs for more complex construction.
+3. Compare files with `mission diff` and test required invariants with
+   `mission verify`. Read the outcome and record gaps.
+4. If the player wants to adjust the candidate or a detail needs the Mission
+   Editor, repeat the read-only checks on the saved copy. A round trip through
+   the editor is optional.
+5. Identify the file selected for launch. After the player loads it,
+   attach and check the actual session, occupied slots and required systems.
+   A temporary filename such as `tempMission.miz` cannot establish file identity.
+   Confirm live prerequisites before directing.
 
 ## What belongs in `.miz`
 
@@ -126,10 +114,11 @@ broken or uncertainty prevents safe acceptance.
 
 ## Mission Contract
 
-**[project convention]** A Mission Contract is a task-local Human/Agent
-agreement about the final mission selected for launch, not a Harness schema or
-public API. Keep any `mission_contract.json` or `mission_contract.md` under
-`runtime/v2/workspace/` and choose fields according to the scenario.
+The player and agent agree on what the flight needs. Keep broader objectives
+and accepted exceptions in private notes under `runtime/v2/workspace/`.
+`mission verify` accepts a structural `contract` with `aircraft_groups`,
+`ground_groups`, `geography` and `startup`. Pass only the relevant checks.
+Use `expect` for literal values and `allow` for intended differences.
 
 Useful facts can include the final mission path and hash, theatre,
 coalition-country mapping, player slots, airbase ownership, bullseyes,
@@ -144,11 +133,8 @@ rewriting it. Validate only invariants material to the current mission, report
 warnings and accepted Human modifications separately from failures, and record
 a final content hash when identity matters.
 
-For a reusable task-local structural checker, copy and adapt the
-[Mission Authoring Validator v2 asset](mission-authoring-validation.md). It can
-check every ground-unit position and formation extent, aircraft payload/fuel/
-route/start/base/task fields, explicit geography relations, and ordered
-resource-backed startup actions without creating a universal mission schema.
+The authoring worker uses the [structural validator](mission-authoring-validation.md).
+Call the helper directly only when a custom authoring script needs its own checks.
 
 Offline inspection can establish that definitions exist, such as:
 
@@ -257,19 +243,11 @@ were then observed. This establishes that exact disposable pattern for the
 tested versions; it does not establish `uncontrolled`, other start modes,
 aircraft, parking layouts, activation paths, or automatic airborne completion.
 
-## From repeated authoring to durable capability
+## Beyond the standard commands
 
-**[project convention]** Do not add a `miz`, `mission`, or pydcs-wrapper plugin
-for this workflow now. First collect evidence across multiple scenarios or
-HILs that the same bounded, deterministic, scenario-independent primitive is
-being reimplemented and that wrapping it materially reduces errors or tool
-cost.
-
-Possible future candidates might be a narrowly bounded startup-resource
-embedder or invariant validator, but their interfaces must be derived from
-observed repetition and verified round-trip behavior. A future capability
-should not attempt to wrap the whole pydcs API or move scenario intent into
-Harness core.
+Keep scenario decisions in task scripts. Bring a separately created file back
+with `mission record` and verify it against the agreed inputs. Use `describe`
+to check existing operations before proposing any new capability.
 
 ## Sources to inspect
 

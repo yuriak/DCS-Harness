@@ -1,6 +1,6 @@
 # Mission Lua operations
 
-Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+Every explicit Lua call requires a live grant and [current guard](control.md), including a read-only snippet. Use a typed query when it already answers the question.
 
 The built-in **lua** plugin reaches the current mission Lua environment through
 DCS-gRPC CustomService.Eval. It is the escape hatch for native DCS scripting

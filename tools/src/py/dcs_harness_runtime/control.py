@@ -130,7 +130,7 @@ class Control:
     def observe(self, args=None, *, attach=False):
         requested_generation = self.generation
         with self.observe_lock:
-            if args is None:
+            if args is None or (attach and not args and self.attached):
                 args = self.criteria
             units = args.get("units", [])
             libs = args.get("libraries", [])
@@ -281,7 +281,16 @@ class Control:
                         key=lambda x: str(x.get("id")) + str(x.get("name")),
                     ),
                 )
-                if attach and requested_generation == self.generation - int(changed):
+                same = (
+                    self.attached == identity
+                    and args == self.criteria
+                    and values["ready"]
+                )
+                if (
+                    attach
+                    and not same
+                    and requested_generation == self.generation - int(changed)
+                ):
                     self.criteria = {
                         k: args[k]
                         for k in ("units", "libraries", "expect")
@@ -299,6 +308,7 @@ class Control:
                     self.lose_authority()
                 self.facts = values
                 self.mission_time = values.get("mission_time")
+                self.signal()
             return self.snapshot()
 
     def lose_authority(self):
@@ -328,6 +338,10 @@ class Control:
         with self.lock:
             return {
                 **self.facts,
+                "age_s": max(0, time.time() - self.facts["checked_at"])
+                if self.facts.get("checked_at")
+                else None,
+                "attached": self.attached is not None,
                 "session_epoch": self.epoch,
                 "generation": self.generation,
                 "workspace_id": self.workspace_id,
@@ -373,6 +387,8 @@ class Control:
                         if row["session_epoch"] == epoch
                     ][-200:]
                 }
+        if command == "verify":
+            return self.verify_effect(a["operation_id"])
         if command == "evidence":
             with self.lock:
                 row = self.operations[a["operation_id"]]
@@ -588,10 +604,19 @@ class Control:
 
     def preflight(self, g):
         self.check(g)
-        if g.get("unit") and not self.rpc("UnitService", "Get", name=g["unit"]).get(
-            "unit"
-        ):
-            reject("STALE_SESSION", "Expected unit unavailable.")
+        if g.get("unit_id") is not None and not g.get("unit"):
+            reject("INVALID_ARGUMENT", "Supply unit with unit_id.")
+        if g.get("unit"):
+            unit = self.rpc("UnitService", "Get", name=g["unit"]).get("unit")
+            if (
+                not unit
+                or g.get("unit_id") is not None
+                and unit.get("id") != g["unit_id"]
+            ):
+                reject(
+                    "STALE_SESSION",
+                    "Expected unit missing or replaced. Recheck identity.",
+                )
         if self.identify() != self.epoch:
             reject("STALE_SESSION", "Upstream session changed. Reattach.")
         self.check(g)
@@ -605,6 +630,73 @@ class Control:
 
             os.fsync(f.fileno())
         self.operations[row["operation_id"]] = row
+
+    def verify_effect(self, op):
+        """Read the bound postcondition. Preserve the submission receipt and unknowns."""
+        with self.lock:
+            row = self.operations[op]
+            generation = self.generation
+            epoch = self.epoch
+            if (
+                not epoch
+                or row["session_epoch"] != epoch
+                or row.get("resident") != self.resident_instance_id
+                or row["generation"] != generation
+                or op in self.pending
+            ):
+                reject(
+                    "STALE_SESSION",
+                    "Verify a finished operation in the same resident, session and generation.",
+                )
+            expected = row.get("postcondition")
+            if not expected:
+                reject(
+                    "CAPABILITY_UNAVAILABLE",
+                    "No automatic check for this operation. Attach independent evidence.",
+                )
+        actual = None
+        status = "unknown"
+        try:
+            if self.identify() != epoch:
+                reject("STALE_SESSION", "Upstream session changed.")
+            if expected["kind"] == "flag":
+                actual = self.rpc(
+                    "TriggerService", "GetUserFlag", flag=expected["flag"]
+                ).get("value", 0)
+                if type(actual) is int:
+                    status = "observed" if actual == expected["value"] else "different"
+            else:
+                unit = self.rpc("UnitService", "Get", name=expected["unit"]).get("unit")
+                if unit:
+                    actual = unit.get("id")
+                    if actual is not None:
+                        status = (
+                            "same_instance"
+                            if actual == expected["unit_id"]
+                            else "replaced"
+                        )
+            if self.identify() != epoch:
+                reject("STALE_SESSION", "Upstream session changed.")
+        except HarnessError as exc:
+            if exc.code == ErrorCode.STALE_SESSION:
+                raise
+            status = "unknown"
+        check = dict(
+            expected=expected,
+            actual=actual,
+            status=status,
+            checked_at=time.time(),
+            causality="unverified",
+        )
+        with self.lock:
+            if (
+                self.generation != generation
+                or self.epoch != epoch
+                or self.operations[op] is not row
+            ):
+                reject("STALE_SESSION", "Observation superseded.")
+            self.record(dict(row, observation=check))
+        return dict(operation_id=op, submission=row["effect"], observation=check)
 
     def write(self, plugin, command, args, call):
         guard = args.pop("guard", {})
@@ -632,6 +724,8 @@ class Control:
         self.preflight(guard)
         row = {
             "operation_id": op,
+            "expected_unit": guard.get("unit"),
+            "expected_unit_id": guard.get("unit_id"),
             "owner": guard.get("owner", "local"),
             "generation": self.generation,
             "session_epoch": self.epoch,
@@ -645,6 +739,23 @@ class Control:
             "evidence_refs": [],
             "checked_at": time.time(),
         }
+        request = args.get("request")
+        row["resident"] = self.resident_instance_id
+        if guard.get("unit") and guard.get("unit_id") is not None:
+            row["postcondition"] = dict(
+                kind="identity", unit=guard["unit"], unit_id=guard["unit_id"]
+            )
+        elif (
+            plugin == "grpc"
+            and args.get("method") == "SetUserFlag"
+            and isinstance(request, dict)
+            and isinstance(request.get("flag"), str)
+            and len(request["flag"]) <= 128
+            and type(request.get("value")) is int
+        ):
+            row["postcondition"] = dict(
+                kind="flag", flag=request["flag"], value=request["value"]
+            )
         with self.lock:
             if op in self.operations:
                 reject(
@@ -748,7 +859,7 @@ class Control:
                     return finish("timeout")
                 with self.condition:
                     self.condition.wait_for(
-                        lambda: self.sequence != seq, min(0.5, left)
+                        lambda seq=seq: self.sequence != seq, min(0.5, left)
                     )
         finally:
             with self.lock:

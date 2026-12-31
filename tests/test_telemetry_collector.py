@@ -158,6 +158,35 @@ class TelemetryCollectorTests(unittest.TestCase):
         collector.source = source
         return collector
 
+    def test_status_publishes_only_a_completed_capture(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            collector = self.make_collector(
+                Path(temporary), PlannedSource([snapshot("100", 1)])
+            )
+            entered, release, stop = (
+                threading.Event(),
+                threading.Event(),
+                threading.Event(),
+            )
+
+            def slow_log(event, details=None):
+                if event == "telemetry_capture":
+                    entered.set()
+                    release.wait(3)
+
+            collector._log = slow_log
+            thread = threading.Thread(target=collector.run, args=(stop,))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                self.assertIsNone(collector.status()["latest_snapshot_id"])
+            finally:
+                stop.set()
+                release.set()
+                thread.join(3)
+            self.assertEqual(collector.status()["latest_snapshot_id"], 1)
+            self.assertEqual(collector.status()["session_id"], "100")
+
     def test_transient_failure_recovers_and_slow_capture_does_not_overlap(self) -> None:
         failure = HarnessError(
             ErrorCode.CAPABILITY_UNAVAILABLE,
@@ -282,8 +311,9 @@ class TelemetryCollectorTests(unittest.TestCase):
             manager.start("telemetry", "snapshot-loop", collector.run)
             manager.start("healthy", "waiter", lambda stop: stop.wait())
             wait_until(
-                lambda: manager.status("telemetry")["snapshot-loop"]["state"]
-                == "failed",
+                lambda: (
+                    manager.status("telemetry")["snapshot-loop"]["state"] == "failed"
+                ),
                 "storage failure was not surfaced",
             )
             task = manager.status("telemetry")["snapshot-loop"]
@@ -322,10 +352,10 @@ class TelemetryPluginIntegrationTests(unittest.TestCase):
             try:
                 runtime.autostart(("telemetry",))
                 wait_until(
-                    lambda: runtime.dispatch("telemetry", "status").data[
-                        "last_error"
-                    ]
-                    is not None,
+                    lambda: (
+                        runtime.dispatch("telemetry", "status").data["last_error"]
+                        is not None
+                    ),
                     "offline capture failure was not visible",
                 )
                 status = runtime.dispatch("telemetry", "status")

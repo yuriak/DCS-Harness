@@ -12,6 +12,8 @@ harness_cli grpc call HookService GetPaused
 
 Attach reads the session twice around live observations. An optional request such as `{"units":["TestFlight-1"],"libraries":["mist"],"expect":{"theatre":"Caucasus"}}` checks prerequisites. Use only the names actually required. Monitor refresh retains these criteria. Unreachable, unknown identity, missing facts or a changed mission require a new check. The profile name is configuration. A session ID cannot establish the exact loaded file, a process epoch or player occupancy. Inspect occupied_units and any missing coalition observations. The process marker is a hash of the current log mirror path. Compare the mission basename, slot, log evidence and Mission Editor handoff independently. Check readiness and simulation pause independently. A false paused value and an empty clients array are valid successful responses.
 
+The Mission Editor may expose `tempMission.miz` instead of the original name. Keep the observed value. Cross-check the epoch, theatre, selected slot, actual group and unit ID. If an action requires a specific file, leave it blocked until the approved identity is established. Continue independent read-only work when appropriate.
+
 ## Grant control explicitly
 
 Only with player authorization, replace the four sample values from attach and run resume. Read the **new** generation from that response. Include workspace_id, resident_instance_id, session_epoch, generation and a unique operation_id in guard on each Lua call, modifying or unknown RPC, and F10 menu or message write. Add an exact unit name when relevant. Replace these placeholders. Never hardcode generation 2.
@@ -26,7 +28,7 @@ harness_cli control history
 Check F10 → Other → DCS-Harness → Player control in the chosen group. Mute, Pause, Takeover and Stop are also available through CLI and the local panel. The F10 path requires the live event collector. Keep CLI accessible. The CLI can always request takeover without a fresh guard. Mute suppresses managed reminders. Pause suspends managed automation independently of simulator pause. Takeover or stop invalidates work, interrupts waits and revokes bindings. None can retract a submitted native operation or stop arbitrary standalone code.
 
 ```sh
-harness_cli control takeover
+harness_cli --backend server control takeover
 harness_cli control status
 harness_cli agent status
 harness_cli addons list
@@ -61,6 +63,10 @@ The journal records intent before dispatch. A reply proves acceptance only. Evid
 {"ok":false,"error":{"code":"EFFECT_UNKNOWN","sent":"unknown","retry_safe":false,"details":{"operation_id":"launch-1"}}}
 ```
 
+## Normal exit
+
+Export selected facts first. While still authorized, stop each owned activity and remove only the [F10 registrations](f10.md#menus-interruption-and-cleanup) you own. Recheck the result. Use `control stop` for revocation, then inspect `control status` and `control history`. An existing takeover takes precedence over cleanup. Do not reacquire control automatically. Check the current instance using `--backend server resident info` before shutdown.
+
 ## Optional panel and service exit
 
 ```sh
@@ -71,3 +77,9 @@ harness_cli --backend server --args-json '{"resident_instance_id":"CURRENT"}' re
 ```
 
 Open the returned 127.0.0.1 URL in the same host environment. Local authorization lasts 30 minutes. Starting again invalidates older pages. Keep runtime/v2/server.json private. API 2 accepts only the local Host. Native calls to /invoke require X-Harness-Key. Browser actions use separate same-origin, short-lived authorization. No LAN exposure or port forwarding is needed. Closing a tab or stopping UI preserves resident state. Shutdown affects every client in this workspace. Coordinate cleanup first. For foreground service use `harness_cli --port 0 serve` and Ctrl+C after cleanup.
+
+## 2.1 freshness and change feed
+
+A session status read shows cached facts and age. Refresh explicitly rechecks the previous selection. Attaching with no criteria preserves an existing attachment's checks. A different occupied slot, mission or required identity can revoke the grant. Verify that active, reachable, generation, resident and actual unit still match. Supply guard.unit and guard.unit_id together when identity matters. A watch cursor is scoped to selection, generation, epoch and resident. Cancel by wait_id. Never carry the prior decision forward across a gap. [Examples and limits](../../../docs/workflows.md) include simulation deadlines and sample edges.
+
+If a panel expires, use `--backend server control takeover` from the confirmed workspace for urgent revocation. Run `ui start` and reopen the returned URL to renew. Older tabs lose access. End independent scripts using the exit action stated by their provider.

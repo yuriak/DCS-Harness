@@ -89,7 +89,9 @@ class LuaSupport:
                 },
             ) from error
         value = self.eval(code, timeout=timeout)
-        value["path"] = str(path.relative_to(self.context.repository_root.resolve()))
+        value["path"] = path.relative_to(
+            self.context.repository_root.resolve()
+        ).as_posix()
         return value
 
     def resolve_file(self, path_value: str) -> Path:
@@ -117,11 +119,11 @@ class LuaSupport:
                 root / "runtime" / "v2" / "workspace",
                 root / "runtime" / "v2" / "plugins" / "lua",
             )
-            if self._is_relative_to(
-                resolved_root := configured_root.resolve(), root
-            )
+            if self._is_relative_to(resolved_root := configured_root.resolve(), root)
         )
-        if not any(self._is_relative_to(resolved, allowed) for allowed in allowed_roots):
+        if not any(
+            self._is_relative_to(resolved, allowed) for allowed in allowed_roots
+        ):
             raise HarnessError(
                 ErrorCode.INVALID_ARGUMENT,
                 "Lua file is outside the allowed runtime directories.",

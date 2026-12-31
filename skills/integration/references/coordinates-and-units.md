@@ -33,7 +33,7 @@ Do not recreate an approximate theatre projection in task-local code when
 `geo` already covers the operation. Inspect the current plugin description
 before invoking it; do not assume a remembered argument schema.
 
-**[verified current-version behavior]** Caucasus HIL confirmed the live
+**[prior live observation]** Caucasus HIL confirmed the live
 LL-to-local-to-LL bridge against the supported DCS runtime with negligible
 round-trip horizontal error at Gudauta. The result is session- and
 theatre-bound and does not establish the same measurement for every map or

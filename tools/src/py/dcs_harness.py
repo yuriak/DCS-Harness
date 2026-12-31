@@ -15,7 +15,9 @@ from typing import Any, Sequence
 def discover_repository_root() -> Path:
     current = Path(__file__).resolve().parent
     for candidate in (current, *current.parents):
-        if (candidate / ".gitmodules").is_file():
+        if (candidate / ".gitmodules").is_file() or (
+            candidate / "distribution.json"
+        ).is_file():
             return candidate
     return Path(__file__).resolve().parents[3]
 
@@ -42,6 +44,15 @@ def _ensure_runtime_python(repository_root: Path) -> None:
         return
     environment = os.environ.copy()
     environment["DCS_HARNESS_RUNTIME_PYTHON"] = "1"
+    if sys.platform == "win32":
+        import subprocess
+
+        raise SystemExit(
+            subprocess.call(
+                [str(target), str(Path(__file__).resolve()), *sys.argv[1:]],
+                env=environment,
+            )
+        )
     os.execve(
         str(target),
         [str(target), str(Path(__file__).resolve()), *sys.argv[1:]],
@@ -58,7 +69,7 @@ class CanonicalArgumentParser(argparse.ArgumentParser):
 
 def parse_request(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = CanonicalArgumentParser(
-        description="DCS-Harness 2.0 | doctor, capabilities, describe NAME, addons, examples, mission, debrief, session, events, agent, subscriptions, inbox, control, ui, serve. Use --args-json - for private stdin."
+        description="DCS-Harness 2.1 | find TEXT, doctor, capabilities, describe NAME, addons, examples, mission, debrief, session, events, agent, subscriptions, inbox, control, ui, serve. Use --args-json - for private stdin."
     )
     parser.add_argument(
         "--backend",
@@ -87,11 +98,21 @@ def _parse_plugin_args(namespace: argparse.Namespace) -> dict[str, Any]:
     from dcs_harness_runtime.result import ErrorCode, HarnessError
 
     try:
-        value = json.loads(
-            sys.stdin.read(1048577)
-            if namespace.args_json == "-"
-            else namespace.args_json
-        )
+        raw = namespace.args_json
+        if raw == "-":
+            raw = sys.stdin.read(1048577)
+        elif raw.startswith("@"):
+            with Path(raw[1:]).open(encoding="utf-8-sig") as file:
+                raw = file.read(1048577)
+        if len(raw) > 1048576:
+            raise HarnessError(
+                ErrorCode.INVALID_ARGUMENT, "Arguments exceed 1 MiB characters."
+            )
+        value = json.loads(raw)
+    except (OSError, UnicodeError) as exc:
+        raise HarnessError(
+            ErrorCode.INVALID_ARGUMENT, "Cannot read arguments as UTF-8."
+        ) from exc
     except json.JSONDecodeError as error:
         raise HarnessError(
             ErrorCode.INVALID_ARGUMENT,
@@ -165,6 +186,9 @@ def invoke_request(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stdin):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf8")
     repository_root = discover_repository_root()
     _ensure_runtime_python(repository_root)
 
@@ -182,6 +206,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             return run_server(repository_root, port=namespace.port)
         plugin, command = _normalize_target(plugin, command, namespace.plugin_args)
+        if plugin == "find":
+            namespace.plugin_args = (
+                [command] if command else []
+            ) + namespace.plugin_args
+            plugin, command = "capabilities", "find"
         if not plugin or not command:
             raise HarnessError(
                 ErrorCode.INVALID_ARGUMENT,

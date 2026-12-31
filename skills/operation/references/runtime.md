@@ -1,6 +1,6 @@
 # Runtime model
 
-Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+Check [control and recovery](control.md) before changing a running service or issuing a write.
 
 DCS-Harness has a transient direct runtime and a long-lived resident runtime.
 Both use the same plugin resolver, dispatcher, context, result envelope, and
@@ -80,7 +80,8 @@ Harness-owned:
 - runtime/v2/events/
 - runtime/v2/telemetry/
 - runtime/v2/logs/
-- runtime/v2/server.json
+- runtime/v2/server.json, locks, inbox and operation journal
+- runtime/v2/addons/ registry and installed snapshots
 - generated bindings and setup artifacts
 
 Inspect Harness-owned data through capabilities during normal tasks. Direct

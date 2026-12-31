@@ -60,6 +60,7 @@ def check(browser, width, height):
     offline = True
     page.locator("#reload").click()
     expect(page.locator("#clock")).to_contain_text("Stale")
+    expect(page.locator("#takeover")).to_be_disabled()
     expect(page.locator("#resume")).to_be_disabled()
     expect(page.locator("#addons button").first).to_be_disabled()
     offline = False
@@ -144,7 +145,17 @@ def resident(browser):
             a.locator("#takeover").click()
             expect(b.locator("#summary")).to_contain_text("takeover")
             expect(b.locator("#resume")).to_be_disabled()
+            rt.ui.command("start")
             assert old() == 403
+            expect(b.locator("#takeover")).to_be_disabled()
+            b.reload()
+            expect(b.locator("#stop")).to_be_enabled()
+            rt.ui.until = 0
+            expect(b.locator("#stop")).to_be_disabled()
+            assert old() == 403
+            rt.ui.command("start")
+            b.reload()
+            expect(b.locator("#stop")).to_be_enabled()
             a.close()
             assert ctl.mode == "takeover"
             b.locator("#stop").click()

@@ -18,32 +18,53 @@ sys.path.insert(
 def main(request):
     import dcs
     from dcs.planes import plane_map
-    from dcs.terrain import Caucasus
+    from dcs.helicopters import helicopter_map
+    from dcs import terrain
     from formation_geometry import place_group_units
     from mission_validator import validate_mission_structure
     from payload_application import apply_group_loadout
 
+    # Pinned pydcs otherwise searches the local game for default liveries.
+    # This worker only reads object data or builds a portable flight.
+    from dcs.liveries.liverycache import LiveryCache
+
+    LiveryCache._cache = {}
     path = Path("candidate.miz")
     if request.get("create"):
         spec = request["create"]
-        mission = dcs.Mission(Caucasus())
+        maps = {
+            n: cls
+            for n, cls in vars(terrain).items()
+            if isinstance(cls, type)
+            and issubclass(cls, terrain.Terrain)
+            and cls is not terrain.Terrain
+        }
+        mission = dcs.Mission(maps[spec["terrain"]]())
         mission.random_weather = False
-        mission.weather.season_temperature = 20
-        anchor = dcs.Point(-280000, 680000, mission.terrain)
+        mission.weather.season_temperature = spec["temperature"]
+        start = spec["start"]
+        anchor = dcs.Point(start["x"], start["y"], mission.terrain)
         group = mission.flight_group_inflight(
             mission.country(spec["country"]),
-            "TestFlight",
-            plane_map[spec["aircraft"]],
+            spec["group"],
+            (plane_map | helicopter_map)[spec["aircraft"]],
             anchor,
-            4000,
-            792,
+            start["alt"],
+            start["speed"] * 3.6,
             group_size=spec["count"],
         )
-        group.units[0].set_player()
+        if spec["skill"] == "Client":
+            for unit in group.units:
+                unit.set_client()
+        else:
+            group.units[0].set_player()
         place_group_units(
             group, anchor, [(100 * i, -100 * i) for i in range(spec["count"])]
         )
-        group.add_waypoint(dcs.Point(-260000, 680000, mission.terrain), 4000, 792)
+        for p in spec["waypoints"]:
+            group.add_waypoint(
+                dcs.Point(p["x"], p["y"], mission.terrain), p["alt"], p["speed"] * 3.6
+            )
         if spec["pylons"] is not None:
             apply_group_loadout(group, spec["pylons"])
         if spec["scripts"]:

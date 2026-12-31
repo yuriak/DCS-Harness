@@ -115,6 +115,9 @@ def _markdown(data):
     for name in (
         "session_id",
         "participants",
+        "counts",
+        "interpretation",
+        "handoff",
         "start",
         "end",
         "stop_reason",
@@ -220,7 +223,17 @@ def summarize(runtime, args):
             if isinstance(entity, dict):
                 row[role] = _compact(
                     entity,
-                    ("unit_name", "unit_id", "group_name", "group_id", "coalition"),
+                    (
+                        "unit_name",
+                        "unit_id",
+                        "group_name",
+                        "group_id",
+                        "coalition",
+                        "kind",
+                        "object_id",
+                        "object_name",
+                        "type",
+                    ),
                 )
                 if entity.get("unit_name"):
                     participants.add(str(entity["unit_name"]))
@@ -243,6 +256,7 @@ def summarize(runtime, args):
                 "command",
                 "accepted",
                 "effect",
+                "observation",
                 "checked_at",
                 "evidence_refs",
             ),
@@ -297,6 +311,21 @@ def summarize(runtime, args):
             gaps.append("No ACMI evidence supplied")
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         gaps.append("Unusable ACMI input or mapping. Review separately.")
+    from collections import Counter
+
+    report["counts"] = dict(
+        Counter(str(e.get("event_type", "unknown")) for e in timeline)
+    )
+    report["interpretation"] = {
+        "source": "user_or_agent",
+        "notes": args.get("notes", []),
+        "decisions": args.get("decisions", []),
+    }
+    report["handoff"] = {
+        "mission_digest": args.get("mission_digest"),
+        "next_questions": args.get("next_questions", []),
+        "recheck": "Attach and re-establish object identity before reuse.",
+    }
     markdown = _markdown(report)
     if args.get("output"):
         folder = Path(args["output"])
@@ -305,4 +334,13 @@ def summarize(runtime, args):
             target.write(canonical(report))
         with (folder / "summary.md").open("x", encoding="utf-8") as target:
             target.write(markdown)
-    return {"summary": report, "markdown": markdown}
+    return {
+        "outcome": {
+            "status": "partial"
+            if gaps or report["conflicts"] or report["unresolved"]
+            else "summarized",
+            "unresolved": len(report["unresolved"]),
+        },
+        "summary": report,
+        "markdown": markdown,
+    }

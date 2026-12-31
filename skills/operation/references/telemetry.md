@@ -42,6 +42,12 @@ Unit-name history can include multiple physical generations. Prefer
 `instance_id` when continuity of one physical object matters. Group history
 can include several units per snapshot.
 
+## Wait for a change
+
+Use [watch wait](../../../docs/workflows.md#wait-for-changes) with a narrow selector. A hold needs additional samples after a threshold crossing. A five-second sampling interval cannot prove two seconds of uninterrupted behavior between samples. Watch the corresponding discrete events as well. Interpret altitude as metres above sea level and horizontal speed as ground speed.
+
+Check snapshot IDs, capture age, partial flags, missed counts and the physical `instance_id`. Export `telemetry history` for that instance before shutdown or reload if the player wants a trajectory. A debrief of events alone cannot recreate that track. Remove personal fields before sharing.
+
 ## Session and persistence semantics
 
 A new DCS-gRPC session immediately becomes a new telemetry context. Current

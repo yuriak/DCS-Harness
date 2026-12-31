@@ -1,6 +1,6 @@
 # Typed DCS-gRPC operations
 
-Read [session and write control](control.md) first. Live write examples below describe the inner arguments. Add a current guard to each request. Share extensions using the [Addon SDK](../../../docs/addons.md).
+Use [control guards](control.md) for modifying or unclassified operations. Discover the service and method before a call.
 
 The built-in **grpc** plugin discovers services and schemas from the generated
 protobuf descriptor graph. It is a generic typed unary caller, not a

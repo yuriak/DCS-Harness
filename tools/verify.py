@@ -46,10 +46,24 @@ def main():
         action="store_true",
         help="List without running tests or creating output files",
     )
+    parser.add_argument(
+        "--exclude-client",
+        choices=("claude", "codex", "dsh"),
+        action="append",
+        default=[],
+    )
     args = parser.parse_args()
-    tree = (args.addons or ROOT.parent / "DCS-Harness-Addons").resolve()
-    if not args.addons and not tree.is_dir():
-        tree = ROOT / ".local/DCS-Harness-Addons"
+    sys.path.insert(0, str(ROOT / "tools/src/py"))
+    from dcs_harness_runtime.sources import source
+
+    tree, origin, _ = source(ROOT, args.addons, details=True)
+    reviewed = bool(
+        args.addons or origin.get("aligned") and origin["kind"] == "submodule"
+    )
+    os.environ.pop("DCS_REVIEWED_ADDONS", None)
+    os.environ["DCS_EXCLUDED_PACKAGES"] = ",".join(
+        "agent." + c for c in args.exclude_client
+    )
     selected = list(SUITES) if args.suite == "all-offline" else [args.suite]
     if args.list:
         print(
@@ -62,6 +76,8 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     report = {
         "candidate": args.candidate,
+        "origin": origin,
+        "excluded_clients": args.exclude_client,
         "python": sys.version,
         "platform": platform.platform(),
         "started": time.time(),
@@ -82,6 +98,10 @@ def main():
 
     def run(name, cmd, env=None):
         start = time.monotonic()
+        if args.exclude_client and cmd[1:4] == ["-m", "unittest", "discover"]:
+            cmd = [python, str(ROOT / "tools/selected_tests.py"), *cmd[4:]]
+            for client in args.exclude_client:
+                cmd += ["--exclude-client", client]
         path = out / (name + ".log")
         try:
             with path.open("xb") as log:
@@ -170,7 +190,7 @@ def main():
             ],
         )
     if "adapters" in selected:
-        if not (tree / "tests").is_dir():
+        if not reviewed or not (tree / "tests").is_dir():
             record("adapters", "blocked", reason="Specify --addons")
         else:
             run(
@@ -209,7 +229,8 @@ def main():
             )
     if "interop" in selected:
         if (
-            not args.config
+            not reviewed
+            or not args.config
             or not args.config.is_file()
             or not (tree / "tests/interop.py").is_file()
         ):

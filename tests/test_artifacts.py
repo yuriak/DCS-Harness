@@ -129,7 +129,10 @@ class Handoff(unittest.TestCase):
         for i, member in enumerate(("../outside", "C:/abs", "MISSION", "a\\b")):
             path = self.sample(str(i))
             with zipfile.ZipFile(path, "a") as z:
-                z.writestr(member, b"")
+                # The Windows writer normalizes separators even for malformed test records.
+                z.writestr("a/b" if member == "a\\b" else member, b"")
+            if member == "a\\b":
+                path.write_bytes(path.read_bytes().replace(b"a/b", b"a\\b"))
             with self.assertRaises(HarnessError):
                 self.check(path)
 

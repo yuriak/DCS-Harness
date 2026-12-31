@@ -11,6 +11,7 @@ API catalog. Read only the destination needed for the current task.
 | Discrete chronology or missing combat events | [Events](../../operation/references/events.md) | [Third-party known issues](third-party-known-issues.md); [DCS-gRPC](dcs-grpc.md) |
 | Typed live query or action | [DCS-gRPC](dcs-grpc.md) | Generated descriptors and pinned DCS-gRPC source |
 | Focused mission-runtime observation or action | [DCS Lua](dcs-lua.md) | [MIST](mist.md) or [MOOSE](moose.md) if the mission loaded it |
+| Read a mission or edit a scalar in a copy | [Mission overview and edit](../../../docs/workflows.md#first-useful-change) | [Compare and verify](../../../docs/authoring.md#verify-a-handoff) |
 | Offline `.miz` authoring or final validation | [`.miz` and mission authoring](miz-and-mission-authoring.md) | [pydcs](pydcs.md); known issues before source archaeology |
 | Structural Mission Contract validation | [Mission authoring validation](mission-authoring-validation.md) | [Aircraft payload authoring](payload-authoring.md); [mission planning and route semantics](mission-planning-and-routes.md) |
 | Aircraft payload or pylon compatibility | [Aircraft payload authoring](payload-authoring.md) and current `catalog` capability | [pydcs](pydcs.md); pinned definitions only for source diagnosis |

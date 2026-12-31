@@ -145,19 +145,13 @@ claims about every DCS release or environment.
 ### Payload CLSIDs are aircraft- and pylon-specific
 
 - **Component:** pydcs aircraft/loadout definitions.
-- **Symptom:** A known store or CLSID is not necessarily valid on an arbitrary
-  aircraft pylon; discoverability currently requires inspecting generated
-  aircraft and weapon definitions.
-- **Affected context:** Pinned pydcs and optional local DCS payload presets.
-- **Confidence:** High from the pinned type model; a generated Harness catalog
-  is planned but not yet available.
-- **Recommended workaround:** Check the pinned aircraft pylon compatibility and
-  validate the intended pylon/CLSID pair before saving. Reload the candidate and
-  Human-approved final.
-- **Do not do:** Guess a CLSID or infer compatibility from store name alone.
-- **Evidence:** [pydcs](pydcs.md), pinned `third_party/pydcs/dcs/planes.py` and
-  `third_party/pydcs/dcs/weapons_data.py`.
-- **Last verified:** Pinned source review 2026-09-04.
+- **Symptom:** A store can fit one aircraft or pylon and fail on another.
+- **Check:** Identify the aircraft with `catalog aircraft-search`, select a
+  pylon with `catalog loadout-stores` and pass the intended mapping to
+  `catalog loadout-validate`. Read the returned compatibility result.
+- **Scope:** The [payload guide](payload-authoring.md) covers the static model.
+  Read back the saved file and confirm live availability separately. An
+  aircraft name or preset alone cannot establish pylon compatibility.
 
 ### Mission Editor round-trip is not fully symmetric
 
